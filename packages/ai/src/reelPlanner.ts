@@ -100,8 +100,7 @@ export function compressPlanScript(plan: ReelPlan): ReelPlan {
   const scenes = plan.scenes.map((scene) => {
     const compact = compactSceneLine(plan, scene);
     const budget = sceneWordBudget(plan, scene);
-    const words = compact.split(/\s+/).filter(Boolean);
-    const shortened = words.length > budget ? `${words.slice(0, budget).join(" ")}.` : compact;
+    const shortened = shortenToBudget(compact, budget);
     return {
       ...scene,
       voiceoverText: shortened,
@@ -133,7 +132,7 @@ function compactSceneLine(plan: ReelPlan, scene: ReelPlan["scenes"][number]) {
   const car = plan.car;
   const name = [car.year, car.make, car.model].filter(Boolean).join(" ") || "this car";
   const price = car.price ? ` at ${car.price}` : "";
-  const exteriorPoint = [car.color, "SUV stance"].filter(Boolean).join(" ");
+  const exteriorPoint = "clean exterior stance";
   const cabinPoint =
     car.features.find((feature) => /touchscreen|carplay|android|cabin|interior|comfort/i.test(feature)) ??
     car.highlights.find((highlight) => /touchscreen|carplay|android|cabin|interior|comfort/i.test(highlight)) ??
@@ -164,6 +163,28 @@ function compactSceneLine(plan: ReelPlan, scene: ReelPlan["scenes"][number]) {
   if (scene.type === "cta" || scene.type === "end_card") return cta;
   if (scene.type === "feature" || scene.type === "proof") return `${exteriorPoint} detail, cleanly shown.`;
   return `${exteriorPoint}, clean proportions.`;
+}
+
+function shortenToBudget(value: string, budget: number) {
+  const words = value.split(/\s+/).filter(Boolean);
+  if (words.length <= budget) return value;
+  const shortened = stripDanglingPrice(words.slice(0, budget).join(" "));
+  return ensureSentence(shortened || words.slice(0, Math.max(1, budget - 2)).join(" "));
+}
+
+function stripDanglingPrice(value: string) {
+  return value
+    .replace(/[.!?]+$/g, "")
+    .replace(/\s+(?:at|for)\s+(?:rs\.?|inr|\u20b9)\s*[\d.,]*$/i, "")
+    .replace(/\s+(?:at|for)\s+(?:rs\.?|inr|\u20b9)?$/i, "")
+    .replace(/\s+(?:at|for)$/i, "")
+    .trim();
+}
+
+function ensureSentence(value: string) {
+  const cleaned = value.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "View the verified car details.";
+  return /[.!?]$/.test(cleaned) ? cleaned : `${cleaned}.`;
 }
 
 function sceneWordBudget(plan: ReelPlan, scene: ReelPlan["scenes"][number]) {

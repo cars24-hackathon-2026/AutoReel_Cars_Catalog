@@ -171,7 +171,9 @@ function repairScenes(input: {
     const voiceoverText = sceneText(object, raw, input.car, type, image, input.sellingPoints, index, input.language);
     const rawSubtitle = stringValue(object.subtitleText ?? object.subtitle ?? object.caption, "");
     const subtitleText =
-      rawSubtitle && !isWeakSceneText(rawSubtitle, input.car, type, image) ? ensureSentence(rawSubtitle) : voiceoverText;
+      rawSubtitle && !isWeakSceneText(rawSubtitle, input.car, type, image)
+        ? ensureSentence(sanitizeVehicleClaims(rawSubtitle))
+        : voiceoverText;
     const overlayText = compactOverlay(
       isWeakSceneText(stringValue(object.overlayText ?? object.overlay ?? object.title ?? object.headline, ""), input.car, type, image)
         ? subtitleText
@@ -274,9 +276,9 @@ function sceneText(
       rawScene.caption,
     typeof raw === "string" ? raw : ""
   );
-  if (direct && !isWeakSceneText(direct, car, type, image)) return ensureSentence(direct);
+  if (direct && !isWeakSceneText(direct, car, type, image)) return ensureSentence(sanitizeVehicleClaims(direct));
 
-  return ensureSentence(alignedSceneCopy({ car, type, image, sellingPoints, index, language }));
+  return ensureSentence(sanitizeVehicleClaims(alignedSceneCopy({ car, type, image, sellingPoints, index, language })));
 }
 
 function alignedSceneCopy(input: {
@@ -388,9 +390,9 @@ function firstMatch(values: string[], pattern: RegExp) {
 
 function cleanExteriorPoint(value: string | undefined, car: NormalizedCar) {
   if (!value || /\b(automatic|manual|petrol|diesel|cng|electric|hybrid|\d+k|km|owner)\b/i.test(value)) {
-    return [car.color, "SUV stance"].filter(Boolean).join(" ");
+    return "clean exterior stance";
   }
-  return value;
+  return sanitizeVehicleClaims(value);
 }
 
 function repairSafeRegion(raw: unknown): ReelPlan["scenes"][number]["safeTextRegion"] {
@@ -535,7 +537,36 @@ function clampSceneCount(value: number, duration: number) {
 }
 
 function compactOverlay(value: string) {
-  return value.replace(/\s+/g, " ").trim().split(/\s+/).slice(0, 7).join(" ") || "View details";
+  return shortenWords(sanitizeVehicleClaims(value), 7) || "View details";
+}
+
+function shortenWords(value: string, maxWords: number) {
+  const words = value.replace(/\s+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return words.join(" ");
+  return stripDanglingPrice(words.slice(0, maxWords).join(" "));
+}
+
+function sanitizeVehicleClaims(value: string) {
+  return stripDanglingPrice(
+    value
+      .replace(/\b(white|black|silver|grey|gray|red|blue|brown|green|beige|yellow|orange|golden|maroon)\s+(suv|sedan|hatchback|mpv|muv|car|vehicle)\s+stance\b/gi, "exterior stance")
+      .replace(/\b(white|black|silver|grey|gray|red|blue|brown|green|beige|yellow|orange|golden|maroon)\s+(suv|sedan|hatchback|mpv|muv|car|vehicle)\b/gi, "car")
+      .replace(/\b(white|black|silver|grey|gray|red|blue|brown|green|beige|yellow|orange|golden|maroon)\s+(stance|finish|paint|colour|color|exterior)\b/gi, "exterior")
+      .replace(/\bsuv\s+stance\b/gi, "exterior stance")
+      .replace(/\bsuv\b/gi, "car")
+      .replace(/\bcar\s+stance\b/gi, "exterior stance")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
+}
+
+function stripDanglingPrice(value: string) {
+  return value
+    .replace(/[.!?]+$/g, "")
+    .replace(/\s+(?:at|for)\s+(?:rs\.?|inr|\u20b9)\s*[\d.,]*$/i, "")
+    .replace(/\s+(?:at|for)\s+(?:rs\.?|inr|\u20b9)?$/i, "")
+    .replace(/\s+(?:at|for)$/i, "")
+    .trim();
 }
 
 function ensureSentence(value: string) {

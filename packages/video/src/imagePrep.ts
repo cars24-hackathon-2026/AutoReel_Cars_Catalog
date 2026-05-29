@@ -108,43 +108,65 @@ function fallbackImage(): Buffer {
 }
 
 function createOverlaySvg(scene: ReelPlan["scenes"][number], subtitle: string, generated: boolean): string {
-  const title = scene.overlayText || "Ready to drive";
+  const title = makeTitleText(scene.overlayText || "Ready to drive");
+  const subtitleText = sanitizeCardText(scene.subtitleText || subtitle);
+  const fallbackSubtitle = sanitizeCardText(subtitle);
+  const cardSubtitle =
+    subtitleText && !sameText(title, subtitleText)
+      ? subtitleText
+      : fallbackSubtitle && !sameText(title, fallbackSubtitle)
+        ? fallbackSubtitle
+        : "";
   const badge = generated ? "OPENAI SCENE" : labelForScene(scene.type);
   const titleBlock = fitTextBlock(title, {
     uppercase: true,
-    maxWidth: 760,
+    maxWidth: 820,
     maxLines: 2,
-    maxFontSize: 104,
-    minFontSize: 62,
-    widthFactor: 0.61
+    maxFontSize: 94,
+    minFontSize: 50,
+    widthFactor: 0.6
   });
-  const subBlock = fitTextBlock(subtitle, {
-    maxWidth: 690,
+  const subBlock = fitTextBlock(cardSubtitle, {
+    maxWidth: 780,
     maxLines: 2,
-    maxFontSize: 38,
-    minFontSize: 26,
+    maxFontSize: 36,
+    minFontSize: 24,
     widthFactor: 0.54
   });
+  const calloutX = 600;
+  const calloutY = 760;
+  const calloutW = 430;
+  const calloutH = 168;
+  const calloutArrowEndY = calloutY + calloutH + 190;
+  const calloutIconX = calloutX + 58;
+  const calloutLineX = calloutX + 122;
+  const calloutTextX = calloutX + 154;
+  const calloutTextW = calloutX + calloutW - calloutTextX - 32;
   const calloutTitle = fitTextBlock(title, {
-    maxWidth: 250,
+    maxWidth: calloutTextW,
     maxLines: 2,
-    maxFontSize: 25,
-    minFontSize: 17,
+    maxFontSize: 23,
+    minFontSize: 15,
     widthFactor: 0.56
   });
-  const calloutBody = fitTextBlock(scene.subtitleText || subtitle, {
-    maxWidth: 250,
+  const calloutBody = fitTextBlock(calloutBodyText(scene, cardSubtitle, title), {
+    maxWidth: calloutTextW,
     maxLines: 2,
-    maxFontSize: 19,
-    minFontSize: 14,
+    maxFontSize: 17,
+    minFontSize: 12,
     widthFactor: 0.52
   });
-  const titleTspans = tspans(titleBlock.lines, { x: 76, fontSize: titleBlock.fontSize, lineGap: 1.08 });
-  const subTspans = tspans(subBlock.lines, { x: 78, fontSize: subBlock.fontSize, lineGap: 1.18 });
-  const calloutTitleTspans = tspans(calloutTitle.lines, { x: 786, fontSize: calloutTitle.fontSize, lineGap: 1.12 });
-  const calloutBodyTspans = tspans(calloutBody.lines, { x: 786, fontSize: calloutBody.fontSize, lineGap: 1.1 });
-  const underlineY = Math.round(366 + titleBlock.lines.length * titleBlock.fontSize * 1.08 + 28);
-  const subtitleY = underlineY + 82;
+  const titleX = 76;
+  const titleY = 356;
+  const titleTspans = tspans(titleBlock.lines, { x: titleX, fontSize: titleBlock.fontSize, lineGap: 1.08 });
+  const subTspans = tspans(subBlock.lines, { x: titleX + 2, fontSize: subBlock.fontSize, lineGap: 1.16 });
+  const calloutTitleTspans = tspans(calloutTitle.lines, { x: calloutTextX, fontSize: calloutTitle.fontSize, lineGap: 1.12 });
+  const calloutBodyTspans = tspans(calloutBody.lines, { x: calloutTextX, fontSize: calloutBody.fontSize, lineGap: 1.1 });
+  const underlineY = Math.round(titleY + titleBlock.lines.length * titleBlock.fontSize * 1.08 + 24);
+  const subtitleY = underlineY + 64;
+  const subtitleBottom = subtitleY + Math.max(1, subBlock.lines.length) * subBlock.fontSize * 1.16;
+  const plateY = 286;
+  const plateHeight = Math.round(Math.min(430, Math.max(230, subtitleBottom - plateY + 48)));
   const badgeWidth = Math.min(450, Math.max(260, badge.length * 19 + 92));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">
@@ -152,25 +174,66 @@ function createOverlaySvg(scene: ReelPlan["scenes"][number], subtitle: string, g
       <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
         <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#0f172a" flood-opacity="0.16"/>
       </filter>
-      <clipPath id="calloutClip"><rect x="650" y="638" width="360" height="136" rx="20"/></clipPath>
+      <linearGradient id="titlePlate" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.96"/>
+        <stop offset="0.72" stop-color="#f8fafc" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#eef2f7" stop-opacity="0.82"/>
+      </linearGradient>
+      <clipPath id="calloutClip"><rect x="${calloutX}" y="${calloutY}" width="${calloutW}" height="${calloutH}" rx="22"/></clipPath>
     </defs>
     <rect x="72" y="176" width="${badgeWidth}" height="58" rx="29" fill="#fffaf0" stroke="#d6a93a" stroke-width="2"/>
     <text x="124" y="216" font-family="Arial, sans-serif" font-size="27" font-weight="900" fill="#c59a2c">*</text>
     <text x="166" y="216" font-family="Arial, sans-serif" font-size="27" font-weight="900" fill="#c59a2c">${escapeXml(badge)}</text>
-    <text x="76" y="366" font-family="Arial Black, Arial, sans-serif" font-size="${titleBlock.fontSize}" font-style="italic" font-weight="900" fill="#101820" letter-spacing="0">${titleTspans}</text>
-    <path d="M78 ${underlineY} L388 ${underlineY} L360 ${underlineY + 12} L78 ${underlineY + 12} Z" fill="#d0a23a"/>
-    <text x="78" y="${subtitleY}" font-family="Arial, sans-serif" font-size="${subBlock.fontSize}" font-weight="600" fill="#2f3338">${subTspans}</text>
     <g filter="url(#softShadow)">
-      <rect x="650" y="638" width="360" height="136" rx="20" fill="#0d1b2a" stroke="#d6a93a" stroke-width="2"/>
-      <line x1="758" y1="674" x2="758" y2="738" stroke="#d6a93a" stroke-width="2" opacity="0.7"/>
-      <circle cx="710" cy="706" r="34" fill="none" stroke="#d6a93a" stroke-width="4"/>
+      <rect x="44" y="${plateY}" width="930" height="${plateHeight}" rx="30" fill="url(#titlePlate)" stroke="#ffffff" stroke-opacity="0.78"/>
+    </g>
+    <text x="${titleX}" y="${titleY}" font-family="Arial Black, Arial, sans-serif" font-size="${titleBlock.fontSize}" font-style="italic" font-weight="900" fill="#0b1220" letter-spacing="0">${titleTspans}</text>
+    <path d="M78 ${underlineY} L384 ${underlineY} L356 ${underlineY + 12} L78 ${underlineY + 12} Z" fill="#d0a23a"/>
+    <text x="${titleX + 2}" y="${subtitleY}" font-family="Arial, sans-serif" font-size="${subBlock.fontSize}" font-weight="800" fill="#172033">${subTspans}</text>
+    <g filter="url(#softShadow)">
+      <rect x="${calloutX}" y="${calloutY}" width="${calloutW}" height="${calloutH}" rx="22" fill="#07111f" fill-opacity="0.94" stroke="#d6a93a" stroke-width="2.2"/>
+      <line x1="${calloutLineX}" y1="${calloutY + 38}" x2="${calloutLineX}" y2="${calloutY + calloutH - 38}" stroke="#d6a93a" stroke-width="2" opacity="0.75"/>
+      <circle cx="${calloutIconX}" cy="${calloutY + 84}" r="36" fill="none" stroke="#d6a93a" stroke-width="4"/>
       <g clip-path="url(#calloutClip)">
-        <text x="786" y="690" font-family="Arial, sans-serif" font-size="${calloutTitle.fontSize}" font-weight="900" fill="#ffffff">${calloutTitleTspans}</text>
-        <text x="786" y="${calloutTitle.lines.length > 1 ? 738 : 730}" font-family="Arial, sans-serif" font-size="${calloutBody.fontSize}" font-weight="500" fill="#e2e8f0">${calloutBodyTspans}</text>
+        <text x="${calloutTextX}" y="${calloutY + 52}" font-family="Arial, sans-serif" font-size="${calloutTitle.fontSize}" font-weight="900" fill="#ffffff">${calloutTitleTspans}</text>
+        <text x="${calloutTextX}" y="${calloutY + (calloutTitle.lines.length > 1 ? 118 : 98)}" font-family="Arial, sans-serif" font-size="${calloutBody.fontSize}" font-weight="700" fill="#edf2f7">${calloutBodyTspans}</text>
       </g>
     </g>
-    <path d="M840 774 L796 920" stroke="#d6a93a" stroke-width="3" opacity="0.78"/>
+    <path d="M830 ${calloutY + calloutH} L792 ${calloutArrowEndY}" stroke="#d6a93a" stroke-width="3" opacity="0.78"/>
   </svg>`;
+}
+
+function makeTitleText(value: string) {
+  return (
+    sanitizeCardText(value)
+      .replace(/\s+(?:at|for)\s+(?:rs\.?|inr|\u20b9).+$/i, "")
+      .replace(/\s+(?:price|listed price)[:\s].+$/i, "")
+      .trim() || "Ready to drive"
+  );
+}
+
+function calloutBodyText(scene: ReelPlan["scenes"][number], subtitle: string, title: string) {
+  const body = sanitizeCardText(scene.subtitleText || subtitle || scene.voiceoverText || "");
+  if (!body || sameText(body, title)) return "Verified listing detail";
+  return body;
+}
+
+function sanitizeCardText(value: string) {
+  return normalizeTextForSvg(value)
+    .replace(/\b(white|black|silver|grey|gray|red|blue|brown|green|beige|yellow|orange|golden|maroon)\s+(suv|sedan|hatchback|mpv|muv|car|vehicle)\s+stance\b/gi, "exterior stance")
+    .replace(/\b(white|black|silver|grey|gray|red|blue|brown|green|beige|yellow|orange|golden|maroon)\s+(suv|sedan|hatchback|mpv|muv|car|vehicle)\b/gi, "car")
+    .replace(/\b(white|black|silver|grey|gray|red|blue|brown|green|beige|yellow|orange|golden|maroon)\s+(stance|finish|paint|colour|color|exterior)\b/gi, "exterior")
+    .replace(/\bsuv\s+stance\b/gi, "exterior stance")
+    .replace(/\bsuv\b/gi, "car")
+    .replace(/\bcar\s+stance\b/gi, "exterior stance")
+    .replace(/\s+(?:at|for)\s+(?:rs\.?|inr|\u20b9)\s*$/i, "")
+    .replace(/\s+(?:at|for)\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sameText(left: string, right: string) {
+  return left.replace(/\W+/g, "").toLowerCase() === right.replace(/\W+/g, "").toLowerCase();
 }
 
 function escapeXml(value: string) {
@@ -204,6 +267,7 @@ function fitTextBlock(
   }
 ) {
   const text = normalizeTextForSvg(input.uppercase ? value.toUpperCase() : value);
+  if (!text) return { lines: [], fontSize: input.minFontSize };
   for (let fontSize = input.maxFontSize; fontSize >= input.minFontSize; fontSize -= 2) {
     const lines = wrapByWidth(text, input.maxWidth, fontSize, input.widthFactor);
     if (lines.length <= input.maxLines) return { lines, fontSize };

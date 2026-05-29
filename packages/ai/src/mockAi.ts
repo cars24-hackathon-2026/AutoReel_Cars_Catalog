@@ -300,9 +300,9 @@ function buildSceneCopies(
     },
     {
       type: "exterior",
-      voice: `The exterior view shows a clean SUV stance and the ${car.color ?? "listed"} finish.`,
-      subtitle: `${car.color ?? "Clean"} SUV stance`,
-      overlay: "SUV stance"
+      voice: "The exterior view shows a clean stance and balanced proportions.",
+      subtitle: "Clean exterior stance",
+      overlay: "Strong first look"
     },
     {
       type: hasInterior ? "interior" : "feature",
