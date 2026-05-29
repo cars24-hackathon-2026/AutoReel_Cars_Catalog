@@ -34,7 +34,7 @@ export function VideoPreview() {
           <video controls playsInline src={output.videos[0]!.url} className="aspect-[9/16] w-full bg-slate-950 object-contain" />
         </div>
         <div className="space-y-4">
-          <ReelSummary video={output.videos[0]!} />
+          <ReelSummary video={output.videos[0]!} warnings={output.warnings} />
           <div className="space-y-2">
             <h3 className="text-sm font-black uppercase tracking-wide text-slate-500">Selected scenes</h3>
             {output.videos[0]!.plan.scenes.map((scene) => (

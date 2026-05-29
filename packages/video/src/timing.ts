@@ -21,16 +21,17 @@ export function getWordBudget(durationSec: number, language: ReelPlan["language"
 
 export function normalizeSceneTimings(plan: ReelPlan, finalDurationSec: number): ReelPlan {
   const count = plan.scenes.length;
-  const rawTotal = plan.scenes.reduce((sum, scene) => sum + scene.durationSec, 0);
   const usable = Math.max(finalDurationSec, 1);
-  const scaled = plan.scenes.map((scene) => ({
-    ...scene,
-    durationSec: Math.max(1.15, (scene.durationSec / rawTotal) * usable)
-  }));
-  const total = scaled.reduce((sum, scene) => sum + scene.durationSec, 0);
+  const speechWeights = plan.scenes.map((scene, index) => {
+    const speech = estimateSpeechSeconds(scene.voiceoverText, plan.language);
+    const visualHold = index === count - 1 ? 0.55 : 0.22;
+    return Math.max(1.15, speech + visualHold);
+  });
+  const total = speechWeights.reduce((sum, duration) => sum + duration, 0);
   let cursor = 0;
-  const scenes = scaled.map((scene, index) => {
-    const duration = index === count - 1 ? Math.max(1.15, usable - cursor) : scene.durationSec * (usable / total);
+  const scenes = plan.scenes.map((scene, index) => {
+    const weighted = speechWeights[index]! * (usable / total);
+    const duration = index === count - 1 ? Math.max(1.15, usable - cursor) : Math.max(1.15, weighted);
     const startSec = round(cursor);
     cursor += duration;
     return {

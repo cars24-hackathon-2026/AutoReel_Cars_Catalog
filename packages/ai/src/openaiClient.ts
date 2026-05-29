@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
 import OpenAI from "openai";
+import sharp from "sharp";
 import type { GenerateOptions, NormalizedCar, NormalizedImage, ReelPlan } from "@cars24/shared";
-import { ReelPlanSchema } from "@cars24/shared";
 import { CURATION_SYSTEM_PROMPT } from "./prompts/curation.js";
+import { parseOrRepairOpenAiPlan } from "./planRepair.js";
 
 export type OpenAiConfig = {
   apiKey?: string;
@@ -27,10 +29,8 @@ export async function createOpenAiReelPlan(input: {
     throw new Error("OpenAI API key is missing.");
   }
   const client = new OpenAI({ apiKey: input.config.apiKey });
-  const imageInputs = input.images.slice(0, 12).map((image) => ({
-    type: "input_image",
-    image_url: image.url
-  }));
+  const attachedImages = input.images.slice(0, 12);
+  const imageInputs = await Promise.all(attachedImages.map(toOpenAiImageInput));
   const payload = {
     requestId: input.requestId,
     car: input.car,
@@ -39,13 +39,19 @@ export async function createOpenAiReelPlan(input: {
     options: input.options,
     selectedVoice: input.selectedVoice,
     images: input.images.map(({ localPath: _localPath, ...image }) => image),
+    attachedVisionOrder: attachedImages.map((image, index) => ({
+      attachmentIndex: index + 1,
+      imageId: image.id,
+      roleHint: image.roleHint,
+      source: image.source
+    })),
     rejectedImages: input.rejectedImages.map((image) => ({
       imageId: image.id,
       url: image.url,
       reason: image.rejectionReason ?? "pre-validation"
     })),
     schemaContract:
-      "Return a ReelPlan JSON object with requestId, car, reelMode, language, targetDurationSec, actualPlannedDurationSec, selectedVoice, sellingPoints, rejectedImages, scenes, fullVoiceoverText, subtitles, renderDirectives and warnings. Use exact enum values from the prompt."
+      "Return a complete ReelPlan JSON object, not shorthand. Use imageId values exactly from images/attachedVisionOrder. sellingPoints MUST be objects {label,source,confidence,evidence}. scenes MUST include sceneId, order, type, imageId, imageUrl, imageRole, startSec, endSec, durationSec, voiceoverText, subtitleText, overlayText, safeTextRegion, motion, transition, assetStrategy. subtitles MUST be objects {index,startSec,endSec,text}. renderDirectives MUST include aspectRatio,width,height,fps,avoidCropSubject,backgroundStrategy. Voiceover text for each scene must describe the selected image role. If imageRole is dashboard/cabin, talk about interior only. If imageRole is exterior/front/side/rear, talk about exterior, stance, price, or CTA only."
   };
   const response = await client.responses.create({
     model: input.config.curationModel || "gpt-4o-2024-08-06",
@@ -68,9 +74,63 @@ export async function createOpenAiReelPlan(input: {
       }
     }
   } as never);
-  const text = (response as { output_text?: string }).output_text;
+  const text = extractResponseText(response);
   if (!text) throw new Error("OpenAI returned an empty curation response.");
-  return ReelPlanSchema.parse(JSON.parse(text));
+  return parseOrRepairOpenAiPlan({
+    raw: JSON.parse(text),
+    requestId: input.requestId,
+    car: input.car,
+    images: input.images,
+    rejectedImages: input.rejectedImages,
+    options: input.options,
+    selectedVoice: input.selectedVoice
+  });
+}
+
+export function extractResponseText(response: unknown): string | undefined {
+  const direct = (response as { output_text?: unknown }).output_text;
+  if (typeof direct === "string" && direct.trim()) return direct;
+  const output = (response as { output?: unknown }).output;
+  if (Array.isArray(output)) {
+    const chunks: string[] = [];
+    for (const item of output) {
+      const content = (item as { content?: unknown }).content;
+      if (!Array.isArray(content)) continue;
+      for (const part of content) {
+        const text = (part as { text?: unknown; type?: unknown }).text;
+        if (typeof text === "string" && text.trim()) chunks.push(text);
+      }
+    }
+    const joined = chunks.join("\n").trim();
+    if (joined) return joined;
+  }
+  return undefined;
+}
+
+async function toOpenAiImageInput(image: NormalizedImage) {
+  return {
+    type: "input_image",
+    image_url: await getOpenAiImageUrl(image)
+  };
+}
+
+async function getOpenAiImageUrl(image: NormalizedImage): Promise<string> {
+  if (image.url.startsWith("data:image/")) return image.url;
+  if (image.localPath) return localImageToDataUrl(image.localPath);
+  if (/^https:\/\//i.test(image.url)) return image.url;
+  if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])/i.test(image.url)) {
+    throw new Error("Localhost image URL reached OpenAI curation without a localPath fallback.");
+  }
+  return image.url;
+}
+
+async function localImageToDataUrl(localPath: string): Promise<string> {
+  const original = await readFile(localPath);
+  const png = await sharp(original, { failOn: "none" })
+    .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  return `data:image/png;base64,${png.toString("base64")}`;
 }
 
 export async function generateReferenceLockedImageAsset(): Promise<

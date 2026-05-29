@@ -36,7 +36,7 @@ export function createMockReelPlan(input: {
   const sceneDuration = input.options.durationSec / sceneCount;
   let cursor = 0;
   const scenes: ReelPlan["scenes"] = sceneCopies.map((copy, index) => {
-    const image = chosen[index % chosen.length]!;
+    const image = selectImageForScene(copy, chosen, index);
     const durationSec = index === sceneCopies.length - 1 ? input.options.durationSec - cursor : sceneDuration;
     const startSec = round(cursor);
     cursor += durationSec;
@@ -117,6 +117,16 @@ export function createMockReelPlan(input: {
     warnings
   };
   return ReelPlanSchema.parse(plan);
+}
+
+function selectImageForScene(copy: SceneCopy, images: NormalizedImage[], index: number) {
+  if (copy.type === "cta" || copy.type === "end_card") {
+    return (
+      images.find((image) => /front|side|rear|exterior/i.test(image.roleHint ?? "")) ??
+      images[index % images.length]!
+    );
+  }
+  return images[index % images.length]!;
 }
 
 function countForDuration(duration: number) {
@@ -234,7 +244,7 @@ function buildSceneCopies(
         overlay: "Book a test drive"
       }
     ];
-    return copies.slice(0, countForDuration(options.durationSec));
+    return fitSceneCount(copies, countForDuration(options.durationSec));
   }
 
   if (language === "hi") {
@@ -270,7 +280,7 @@ function buildSceneCopies(
         overlay: "Book test drive"
       }
     ];
-    return copies.slice(0, countForDuration(options.durationSec));
+    return fitSceneCount(copies, countForDuration(options.durationSec));
   }
 
   const tonePrefix =
@@ -290,9 +300,9 @@ function buildSceneCopies(
     },
     {
       type: "exterior",
-      voice: `Lead with the exterior, then the strongest verified hook: ${top}.`,
-      subtitle: `Top hook: ${top}`,
-      overlay: "Top verified hook"
+      voice: `The exterior view shows a clean SUV stance and the ${car.color ?? "listed"} finish.`,
+      subtitle: `${car.color ?? "Clean"} SUV stance`,
+      overlay: "SUV stance"
     },
     {
       type: hasInterior ? "interior" : "feature",
@@ -302,9 +312,11 @@ function buildSceneCopies(
     },
     {
       type: "proof",
-      voice: `${car.fuel ?? "Fuel"} with ${car.transmission ?? "this drive setup"} keeps the pitch practical.`,
+      voice: `This detail shot supports the polished look, while ${car.fuel ?? "fuel"} and ${
+        car.transmission ?? "drive"
+      } keep ownership practical.`,
       subtitle: `${car.fuel ?? "Fuel"} • ${car.transmission ?? "Drive"}`,
-      overlay: "Practical ownership"
+      overlay: "Polished details"
     },
     {
       type: "cta",
@@ -313,7 +325,14 @@ function buildSceneCopies(
       overlay: "View details"
     }
   ];
-  return copies.slice(0, countForDuration(options.durationSec));
+  return fitSceneCount(copies, countForDuration(options.durationSec));
+}
+
+function fitSceneCount(copies: SceneCopy[], count: number) {
+  if (copies.length <= count) return copies;
+  const cta = copies.at(-1);
+  if (!cta) return copies.slice(0, count);
+  return [...copies.slice(0, Math.max(1, count - 1)), cta];
 }
 
 function round(value: number) {

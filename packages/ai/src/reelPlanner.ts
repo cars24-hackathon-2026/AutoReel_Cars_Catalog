@@ -50,7 +50,7 @@ export async function createReelPlan(input: {
     } catch (error) {
       const warning: ApiWarning = {
         code: "OPENAI_FALLBACK",
-        message: error instanceof Error ? `OpenAI curation failed: ${error.message}` : "OpenAI curation failed.",
+        message: `OpenAI curation could not be normalized: ${summarizeOpenAiError(error)}`,
         recoverable: true
       };
       return createMockReelPlan({
@@ -86,6 +86,14 @@ export async function createReelPlan(input: {
     warnings,
     localMockAi: input.config.localMockAi
   });
+}
+
+function summarizeOpenAiError(error: unknown) {
+  if (!(error instanceof Error)) return "unknown error.";
+  if (error.name === "ZodError" || error.message.includes("invalid_type")) {
+    return "the model returned JSON that still did not match the renderer schema after repair.";
+  }
+  return error.message.length > 220 ? `${error.message.slice(0, 220)}...` : error.message;
 }
 
 export function compressPlanScript(plan: ReelPlan): ReelPlan {

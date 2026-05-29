@@ -70,10 +70,23 @@ function addCandidate(
   try {
     const url = new URL(cleaned, baseUrl);
     if (!/\.(jpe?g|png|webp)(\?|$)/i.test(url.href)) return;
-    out.push({ url: url.href, source, roleHint });
+    out.push({ url: preferHighResolutionUrl(url).href, source, roleHint });
   } catch {
     // Ignore malformed image URLs.
   }
+}
+
+function preferHighResolutionUrl(url: URL): URL {
+  if (!/cars24\.com/i.test(url.hostname)) return url;
+  if (url.searchParams.has("w") || url.searchParams.has("width")) {
+    url.searchParams.set("w", "1400");
+    url.searchParams.delete("width");
+  }
+  if (url.searchParams.has("h") || url.searchParams.has("height")) {
+    url.searchParams.set("h", "900");
+    url.searchParams.delete("height");
+  }
+  return url;
 }
 
 function dedupeCandidates(candidates: ImageCandidate[]): ImageCandidate[] {

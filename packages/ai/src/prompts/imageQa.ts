@@ -12,4 +12,6 @@ Return strict JSON with:
   "safeTextSpace": boolean
 }
 
-Reject if the car color, make/model appearance, body type, wheels, visible condition, or verified features changed. Reject if the car is cropped badly or if new unverified features were added.`;
+Approve clean studio/editorial background changes, reflections, lighting mood, typography-safe space, and composition improvements when the car itself remains faithful.
+
+Reject only if the car color, make/model appearance, body type, wheels, visible condition, or verified features changed. Reject if the car is cropped badly or if new unverified features were added.`;

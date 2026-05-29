@@ -4,7 +4,7 @@ import { basename, join, resolve } from "node:path";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
 import { nanoid } from "nanoid";
-import { createReelPlan, compressPlanScript, generateElevenLabsVoiceover } from "@cars24/ai";
+import { createReelPlan, compressPlanScript, generateElevenLabsVoiceover, prepareAiImageAssets } from "@cars24/ai";
 import { scrapeCars24Url } from "@cars24/scraper";
 import {
   GenerateReelRequestSchema,
@@ -169,6 +169,7 @@ app.post("/api/generate-reel", async (request, reply) => {
 
       let audioPath = join(outputDir, "voiceover.mp3");
       let finalPlan = plan;
+      let imagesForRender = parsed.data.images as NormalizedImage[];
       let audioDurationSec: number = parsed.data.options.durationSec;
       const shouldUseElevenLabs =
         !config.localMockAi &&
@@ -225,10 +226,27 @@ app.post("/api/generate-reel", async (request, reply) => {
         }
       }
 
+      updateJob(jobId, { step: "Image assets", progress: 0.62, warnings });
+      const imageAssets = await prepareAiImageAssets({
+        plan: finalPlan,
+        images: imagesForRender,
+        options: parsed.data.options,
+        config: {
+          enableAiImageAssets: config.enableAiImageAssets,
+          apiKey: config.openAiApiKey,
+          imageModel: config.openAiImageModel,
+          qaModel: config.openAiCurationModel
+        },
+        outputDir
+      });
+      finalPlan = imageAssets.plan;
+      imagesForRender = imageAssets.images;
+      warnings.push(...imageAssets.warnings);
+
       updateJob(jobId, { step: "FFmpeg render", progress: 0.72, warnings });
       const rendered = await renderReel({
         plan: finalPlan,
-        images: parsed.data.images as NormalizedImage[],
+        images: imagesForRender,
         audioPath,
         audioDurationSec,
         options: {

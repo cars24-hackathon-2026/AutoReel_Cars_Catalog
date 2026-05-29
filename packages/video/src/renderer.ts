@@ -61,6 +61,14 @@ export async function createSceneClips(params: {
         "-t",
         sceneImage.durationSec.toFixed(3),
         "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
         "-movflags",
         "+faststart",
         clipPath
@@ -98,31 +106,39 @@ export async function muxAudio(params: {
   videoPath: string;
   audioPath: string;
   outputPath: string;
+  subtitlePath?: string;
   ffmpegPath: string;
   logFile: string;
 }) {
+  const args = [
+    "-y",
+    "-i",
+    params.videoPath,
+    "-i",
+    params.audioPath,
+    "-map",
+    "0:v:0",
+    "-map",
+    "1:a:0"
+  ];
+  if (params.subtitlePath) {
+    args.push("-vf", `ass='${escapeFilterPath(params.subtitlePath)}'`);
+  }
+  args.push(
+    "-c:v",
+    params.subtitlePath ? "libx264" : "copy",
+    ...(params.subtitlePath ? ["-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"] : []),
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-movflags",
+    "+faststart",
+    params.outputPath
+  );
   await runFfmpeg(
     params.ffmpegPath,
-    [
-      "-y",
-      "-i",
-      params.videoPath,
-      "-i",
-      params.audioPath,
-      "-map",
-      "0:v:0",
-      "-map",
-      "1:a:0",
-      "-c:v",
-      "copy",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "160k",
-      "-movflags",
-      "+faststart",
-      params.outputPath
-    ],
+    args,
     params.logFile
   );
 }
@@ -160,6 +176,7 @@ export async function renderReel(params: {
     videoPath: videoOnly,
     audioPath: params.audioPath,
     outputPath: finalPath,
+    subtitlePath: join(params.options.outputDir, "subtitles.ass"),
     ffmpegPath: params.options.ffmpegPath,
     logFile: join(params.options.outputDir, "render.log")
   });
@@ -174,4 +191,8 @@ export async function renderReel(params: {
 
 function escapeConcatPath(path: string) {
   return path.replace(/\\/g, "/").replace(/'/g, "'\\''");
+}
+
+function escapeFilterPath(path: string) {
+  return path.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 }
