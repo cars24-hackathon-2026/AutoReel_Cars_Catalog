@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 
 export async function runFfmpeg(
   ffmpegPath: string,
@@ -58,7 +58,41 @@ export async function createSilentAudio(params: {
   );
 }
 
+export async function concatAudioSegments(params: {
+  ffmpegPath: string;
+  segmentPaths: string[];
+  outputPath: string;
+  logFile?: string;
+}) {
+  await ensureParent(params.outputPath);
+  const listPath = `${params.outputPath}.concat.txt`;
+  const content = params.segmentPaths.map((segmentPath) => `file '${escapeConcatPath(resolve(segmentPath))}'`).join("\n");
+  await writeFile(listPath, `${content}\n`, "utf8");
+  await runFfmpeg(
+    params.ffmpegPath,
+    [
+      "-y",
+      "-f",
+      "concat",
+      "-safe",
+      "0",
+      "-i",
+      listPath,
+      "-c:a",
+      "libmp3lame",
+      "-q:a",
+      "2",
+      params.outputPath
+    ],
+    params.logFile
+  );
+}
+
 async function ensureParent(filePath?: string) {
   if (!filePath) return;
   await mkdir(dirname(filePath), { recursive: true });
+}
+
+function escapeConcatPath(path: string) {
+  return path.replace(/\\/g, "/").replace(/'/g, "'\\''");
 }

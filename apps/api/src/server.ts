@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import { access, mkdir, stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
@@ -13,9 +13,10 @@ import {
   type ApiWarning,
   type GenerateReelResponse,
   type NormalizedImage,
+  type ReelPlan,
   type RenderResult
 } from "@cars24/shared";
-import { createSilentAudio, probeAudioDuration, renderReel } from "@cars24/video";
+import { concatAudioSegments, createSilentAudio, probeAudioDuration, renderReel, retimePlanToSceneAudioDurations } from "@cars24/video";
 import { loadConfig } from "./config.js";
 import { createJob, getJob, updateJob } from "./services/jobs.js";
 import { resolveManualInput } from "./services/manualInput.js";
@@ -170,6 +171,7 @@ app.post("/api/generate-reel", async (request, reply) => {
       let audioPath = join(outputDir, "voiceover.mp3");
       let finalPlan = plan;
       let imagesForRender = parsed.data.images as NormalizedImage[];
+      let sceneTimingsLocked = false;
       let audioDurationSec: number = parsed.data.options.durationSec;
       const shouldUseElevenLabs =
         !config.localMockAi &&
@@ -177,20 +179,50 @@ app.post("/api/generate-reel", async (request, reply) => {
         plan.selectedVoice.provider === "elevenlabs";
 
       if (shouldUseElevenLabs) {
-        const voice = await generateElevenLabsVoiceover({
-          config: { apiKey: config.elevenLabsApiKey, modelId: config.elevenLabsModelId },
-          voiceId: plan.selectedVoice.voiceId,
-          text: plan.fullVoiceoverText,
-          outputPath: audioPath
-        });
-        if (!voice.ok) {
-          warnings.push({ code: "ELEVENLABS_FALLBACK", message: voice.reason, recoverable: true });
-          await createSilentAudio({
-            ffmpegPath: config.ffmpegPath,
-            durationSec: parsed.data.options.durationSec,
-            outputPath: audioPath,
-            logFile: join(outputDir, "render.log")
+        if (shouldCompressBeforeVoice(finalPlan)) {
+          finalPlan = compressPlanScript(finalPlan);
+          warnings.push({
+            code: "SCRIPT_COMPRESSED_BEFORE_VOICE",
+            message: "Script was shortened before ElevenLabs generation to improve timing for the selected duration.",
+            recoverable: true
           });
+        }
+        const sceneVoice = await generateSceneLockedVoiceover({
+          plan: finalPlan,
+          outputDir,
+          ffmpegPath: config.ffmpegPath,
+          ffprobePath: config.ffprobePath,
+          elevenLabsApiKey: config.elevenLabsApiKey,
+          elevenLabsModelId: config.elevenLabsModelId,
+          logFile: join(outputDir, "render.log")
+        });
+        if (sceneVoice.ok) {
+          finalPlan = sceneVoice.plan;
+          audioPath = sceneVoice.audioPath;
+          audioDurationSec = sceneVoice.audioDurationSec;
+          sceneTimingsLocked = true;
+          warnings.push({
+            code: "SCENE_LOCKED_AUDIO",
+            message: "Voiceover was generated per scene and visuals were timed from measured scene audio.",
+            recoverable: true
+          });
+        } else {
+          warnings.push({ code: "ELEVENLABS_SCENE_LOCK_FAILED", message: sceneVoice.reason, recoverable: true });
+          const voice = await generateElevenLabsVoiceover({
+            config: { apiKey: config.elevenLabsApiKey, modelId: config.elevenLabsModelId },
+            voiceId: finalPlan.selectedVoice.voiceId,
+            text: finalPlan.fullVoiceoverText,
+            outputPath: audioPath
+          });
+          if (!voice.ok) {
+            warnings.push({ code: "ELEVENLABS_FALLBACK", message: voice.reason, recoverable: true });
+            await createSilentAudio({
+              ffmpegPath: config.ffmpegPath,
+              durationSec: parsed.data.options.durationSec,
+              outputPath: audioPath,
+              logFile: join(outputDir, "render.log")
+            });
+          }
         }
       } else {
         warnings.push({
@@ -206,9 +238,11 @@ app.post("/api/generate-reel", async (request, reply) => {
         });
       }
 
-      audioDurationSec = await probeAudioDuration(config.ffprobePath, audioPath).catch(() => parsed.data.options.durationSec);
+      audioDurationSec = sceneTimingsLocked
+        ? audioDurationSec
+        : await probeAudioDuration(config.ffprobePath, audioPath).catch(() => parsed.data.options.durationSec);
 
-      if (audioDurationSec > parsed.data.options.durationSec + 0.25 && shouldUseElevenLabs) {
+      if (audioDurationSec > parsed.data.options.durationSec + 0.25 && shouldUseElevenLabs && !sceneTimingsLocked) {
         updateJob(jobId, { step: "Script + timing", progress: 0.5 });
         finalPlan = compressPlanScript(plan);
         audioPath = join(outputDir, "voiceover-compressed.mp3");
@@ -254,7 +288,8 @@ app.post("/api/generate-reel", async (request, reply) => {
           ffprobePath: config.ffprobePath,
           outputDir,
           publicBaseUrl: config.publicBaseUrl,
-          requestId: reelRequestId
+          requestId: reelRequestId,
+          preserveSceneTimings: sceneTimingsLocked
         }
       });
 
@@ -339,6 +374,70 @@ function contentTypeFor(filePath: string) {
   if (filePath.endsWith(".png")) return "image/png";
   if (filePath.endsWith(".json")) return "application/json";
   return "application/octet-stream";
+}
+
+async function generateSceneLockedVoiceover(input: {
+  plan: ReelPlan;
+  outputDir: string;
+  ffmpegPath: string;
+  ffprobePath: string;
+  elevenLabsApiKey?: string;
+  elevenLabsModelId: string;
+  logFile: string;
+}): Promise<{ ok: true; plan: ReelPlan; audioPath: string; audioDurationSec: number } | { ok: false; reason: string }> {
+  const voiceId = input.plan.selectedVoice.voiceId;
+  if (!voiceId) return { ok: false, reason: "No ElevenLabs voice ID is configured." };
+
+  const sceneDir = join(input.outputDir, "voice-scenes");
+  await mkdir(sceneDir, { recursive: true });
+  const segmentPaths: string[] = [];
+  const segmentDurations: number[] = [];
+
+  for (const [index, scene] of input.plan.scenes.entries()) {
+    const segmentPath = join(sceneDir, `${String(index + 1).padStart(2, "0")}-${scene.sceneId}.mp3`);
+    const result = await generateElevenLabsVoiceover({
+      config: { apiKey: input.elevenLabsApiKey, modelId: input.elevenLabsModelId },
+      voiceId,
+      text: scene.voiceoverText,
+      outputPath: segmentPath
+    });
+    if (!result.ok) {
+      return { ok: false, reason: `Scene ${index + 1} voice generation failed: ${result.reason}` };
+    }
+    const duration = await probeAudioDuration(input.ffprobePath, segmentPath).catch(() => undefined);
+    if (!duration) return { ok: false, reason: `Could not measure scene ${index + 1} audio duration.` };
+    segmentPaths.push(segmentPath);
+    segmentDurations.push(duration);
+  }
+
+  const audioPath = join(input.outputDir, "voiceover-scene-locked.mp3");
+  await concatAudioSegments({
+    ffmpegPath: input.ffmpegPath,
+    segmentPaths,
+    outputPath: audioPath,
+    logFile: input.logFile
+  });
+  const audioDurationSec = await probeAudioDuration(input.ffprobePath, audioPath);
+  const finalDurationSec = Math.max(input.plan.targetDurationSec, audioDurationSec + 0.35);
+  const plan = retimePlanToSceneAudioDurations(input.plan, segmentDurations, finalDurationSec);
+  return { ok: true, plan, audioPath, audioDurationSec };
+}
+
+function shouldCompressBeforeVoice(plan: ReelPlan) {
+  const words = plan.fullVoiceoverText.split(/\s+/).filter(Boolean).length;
+  const maxWords =
+    plan.targetDurationSec <= 10
+      ? plan.language === "hi" || plan.language === "hinglish"
+        ? 18
+        : 22
+      : plan.targetDurationSec <= 15
+        ? plan.language === "hi" || plan.language === "hinglish"
+          ? 30
+          : 34
+        : plan.targetDurationSec <= 20
+          ? 48
+          : 68;
+  return words > maxWords;
 }
 
 function toRepoRelative(filePath: string) {

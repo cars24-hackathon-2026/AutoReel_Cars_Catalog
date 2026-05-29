@@ -6,6 +6,7 @@ export type RendererOptions = {
   outputDir: string;
   publicBaseUrl: string;
   requestId: string;
+  preserveSceneTimings?: boolean;
 };
 
 export type RenderedVideo = {

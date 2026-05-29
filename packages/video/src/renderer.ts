@@ -5,7 +5,7 @@ import { runFfmpeg } from "./ffmpeg.js";
 import { probeOutput } from "./ffprobe.js";
 import { prepareSceneImage, writeJson } from "./imagePrep.js";
 import { createAssSubtitleFile, createSubtitleFile } from "./subtitles.js";
-import { normalizeSceneTimings } from "./timing.js";
+import { extendFinalSceneToDuration, normalizeSceneTimings } from "./timing.js";
 import type { PreparedAssets, RenderedVideo, RendererOptions } from "./types.js";
 
 export async function prepareAssets(params: {
@@ -151,7 +151,9 @@ export async function renderReel(params: {
   options: RendererOptions;
 }): Promise<RenderedVideo> {
   const finalDuration = Math.max(params.plan.targetDurationSec, params.audioDurationSec + 0.35);
-  const plan = normalizeSceneTimings(params.plan, finalDuration);
+  const plan = params.options.preserveSceneTimings
+    ? extendFinalSceneToDuration(params.plan, finalDuration)
+    : normalizeSceneTimings(params.plan, finalDuration);
   await mkdir(params.options.outputDir, { recursive: true });
   await mkdir(join(params.options.outputDir, "assets"), { recursive: true });
   await writeJson(join(params.options.outputDir, "plan.json"), plan);

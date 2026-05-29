@@ -98,8 +98,10 @@ function summarizeOpenAiError(error: unknown) {
 
 export function compressPlanScript(plan: ReelPlan): ReelPlan {
   const scenes = plan.scenes.map((scene) => {
-    const words = scene.voiceoverText.split(/\s+/).filter(Boolean);
-    const shortened = words.length > 11 ? `${words.slice(0, 11).join(" ")}.` : scene.voiceoverText;
+    const compact = compactSceneLine(plan, scene);
+    const budget = sceneWordBudget(plan, scene);
+    const words = compact.split(/\s+/).filter(Boolean);
+    const shortened = words.length > budget ? `${words.slice(0, budget).join(" ")}.` : compact;
     return {
       ...scene,
       voiceoverText: shortened,
@@ -125,4 +127,49 @@ export function compressPlanScript(plan: ReelPlan): ReelPlan {
       }
     ]
   };
+}
+
+function compactSceneLine(plan: ReelPlan, scene: ReelPlan["scenes"][number]) {
+  const car = plan.car;
+  const name = [car.year, car.make, car.model].filter(Boolean).join(" ") || "this car";
+  const price = car.price ? ` at ${car.price}` : "";
+  const exteriorPoint = [car.color, "SUV stance"].filter(Boolean).join(" ");
+  const cabinPoint =
+    car.features.find((feature) => /touchscreen|carplay|android|cabin|interior|comfort/i.test(feature)) ??
+    car.highlights.find((highlight) => /touchscreen|carplay|android|cabin|interior|comfort/i.test(highlight)) ??
+    "comfortable cabin";
+  const cta =
+    plan.language === "hi"
+      ? "Details dekhiye aur test drive book kijiye."
+      : plan.language === "hinglish"
+        ? "Details dekho, test drive book karo."
+        : "View details and book a test drive.";
+
+  if (plan.language === "hi") {
+    if (scene.type === "hook" || scene.type === "cover") return `${name}${price}.`;
+    if (scene.type === "interior") return `${cabinPoint} cabin highlight hai.`;
+    if (scene.type === "cta" || scene.type === "end_card") return cta;
+    return `${exteriorPoint} clearly dikhta hai.`;
+  }
+
+  if (plan.language === "hinglish") {
+    if (scene.type === "hook" || scene.type === "cover") return `${name}${price}.`;
+    if (scene.type === "interior") return `${cabinPoint} cabin highlight hai.`;
+    if (scene.type === "cta" || scene.type === "end_card") return cta;
+    return `${exteriorPoint} clearly visible hai.`;
+  }
+
+  if (scene.type === "hook" || scene.type === "cover") return `${name}${price}.`;
+  if (scene.type === "interior") return `${cabinPoint} in the cabin.`;
+  if (scene.type === "cta" || scene.type === "end_card") return cta;
+  if (scene.type === "feature" || scene.type === "proof") return `${exteriorPoint} detail, cleanly shown.`;
+  return `${exteriorPoint}, clean proportions.`;
+}
+
+function sceneWordBudget(plan: ReelPlan, scene: ReelPlan["scenes"][number]) {
+  if (scene.type === "cta" || scene.type === "end_card") return plan.targetDurationSec <= 10 ? 7 : 9;
+  if (scene.type === "hook" || scene.type === "cover") return plan.targetDurationSec <= 10 ? 7 : 8;
+  if (plan.targetDurationSec <= 10) return 5;
+  if (plan.targetDurationSec <= 15) return 7;
+  return 10;
 }

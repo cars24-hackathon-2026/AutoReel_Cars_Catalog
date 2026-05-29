@@ -16,12 +16,15 @@ Improve only:
 - typography-safe space
 - premium visual polish
 
+Do not render any readable text, letters, numbers, badges, labels, UI cards, price text, model text, callouts, icons, logos, or watermark-like marks in the image.
+Leave the image clean. The application will add all typography and callout boxes after generation.
+
 Keep the full car visible, sharp, and uncropped.
 Leave a clean safe area for overlay text at: {{safeRegion}}.
 
 Vehicle summary: {{vehicleSummary}}
 Reel mode: {{reelMode}}
-Overlay text theme: {{overlayText}}
+Overlay text theme for mood only, not for rendering as text: {{overlayText}}
 
 If faithful preservation is not possible, produce a conservative version that keeps the original image composition and only adds a clean background/text-safe treatment.`;
 

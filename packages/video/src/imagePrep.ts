@@ -109,53 +109,68 @@ function fallbackImage(): Buffer {
 
 function createOverlaySvg(scene: ReelPlan["scenes"][number], subtitle: string, generated: boolean): string {
   const title = scene.overlayText || "Ready to drive";
-  const titleLines = wrap(title.toUpperCase(), 12).slice(0, 2);
-  const subLines = wrap(subtitle, 28).slice(0, 1);
   const badge = generated ? "OPENAI SCENE" : labelForScene(scene.type);
-  const titleTspans = titleLines
-    .map((line, index) => `<tspan x="76" dy="${index === 0 ? 0 : 112}">${escapeXml(line)}</tspan>`)
-    .join("");
-  const subTspans = subLines
-    .map((line, index) => `<tspan x="78" dy="${index === 0 ? 0 : 42}">${escapeXml(line)}</tspan>`)
-    .join("");
+  const titleBlock = fitTextBlock(title, {
+    uppercase: true,
+    maxWidth: 760,
+    maxLines: 2,
+    maxFontSize: 104,
+    minFontSize: 62,
+    widthFactor: 0.61
+  });
+  const subBlock = fitTextBlock(subtitle, {
+    maxWidth: 690,
+    maxLines: 2,
+    maxFontSize: 38,
+    minFontSize: 26,
+    widthFactor: 0.54
+  });
+  const calloutTitle = fitTextBlock(title, {
+    maxWidth: 250,
+    maxLines: 2,
+    maxFontSize: 25,
+    minFontSize: 17,
+    widthFactor: 0.56
+  });
+  const calloutBody = fitTextBlock(scene.subtitleText || subtitle, {
+    maxWidth: 250,
+    maxLines: 2,
+    maxFontSize: 19,
+    minFontSize: 14,
+    widthFactor: 0.52
+  });
+  const titleTspans = tspans(titleBlock.lines, { x: 76, fontSize: titleBlock.fontSize, lineGap: 1.08 });
+  const subTspans = tspans(subBlock.lines, { x: 78, fontSize: subBlock.fontSize, lineGap: 1.18 });
+  const calloutTitleTspans = tspans(calloutTitle.lines, { x: 786, fontSize: calloutTitle.fontSize, lineGap: 1.12 });
+  const calloutBodyTspans = tspans(calloutBody.lines, { x: 786, fontSize: calloutBody.fontSize, lineGap: 1.1 });
+  const underlineY = Math.round(366 + titleBlock.lines.length * titleBlock.fontSize * 1.08 + 28);
+  const subtitleY = underlineY + 82;
+  const badgeWidth = Math.min(450, Math.max(260, badge.length * 19 + 92));
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">
     <defs>
       <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
         <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#0f172a" flood-opacity="0.16"/>
       </filter>
+      <clipPath id="calloutClip"><rect x="650" y="638" width="360" height="136" rx="20"/></clipPath>
     </defs>
-    <rect x="72" y="176" width="${Math.max(260, badge.length * 20 + 92)}" height="58" rx="29" fill="#fffaf0" stroke="#d6a93a" stroke-width="2"/>
-    <text x="124" y="216" font-family="Arial, sans-serif" font-size="27" font-weight="900" fill="#c59a2c">★</text>
+    <rect x="72" y="176" width="${badgeWidth}" height="58" rx="29" fill="#fffaf0" stroke="#d6a93a" stroke-width="2"/>
+    <text x="124" y="216" font-family="Arial, sans-serif" font-size="27" font-weight="900" fill="#c59a2c">*</text>
     <text x="166" y="216" font-family="Arial, sans-serif" font-size="27" font-weight="900" fill="#c59a2c">${escapeXml(badge)}</text>
-    <text x="76" y="366" font-family="Arial Black, Arial, sans-serif" font-size="104" font-style="italic" font-weight="900" fill="#101820" letter-spacing="0">${titleTspans}</text>
-    <path d="M78 594 L388 594 L360 606 L78 606 Z" fill="#d0a23a"/>
-    <text x="78" y="680" font-family="Arial, sans-serif" font-size="38" font-weight="600" fill="#2f3338">${subTspans}</text>
+    <text x="76" y="366" font-family="Arial Black, Arial, sans-serif" font-size="${titleBlock.fontSize}" font-style="italic" font-weight="900" fill="#101820" letter-spacing="0">${titleTspans}</text>
+    <path d="M78 ${underlineY} L388 ${underlineY} L360 ${underlineY + 12} L78 ${underlineY + 12} Z" fill="#d0a23a"/>
+    <text x="78" y="${subtitleY}" font-family="Arial, sans-serif" font-size="${subBlock.fontSize}" font-weight="600" fill="#2f3338">${subTspans}</text>
     <g filter="url(#softShadow)">
       <rect x="650" y="638" width="360" height="136" rx="20" fill="#0d1b2a" stroke="#d6a93a" stroke-width="2"/>
       <line x1="758" y1="674" x2="758" y2="738" stroke="#d6a93a" stroke-width="2" opacity="0.7"/>
       <circle cx="710" cy="706" r="34" fill="none" stroke="#d6a93a" stroke-width="4"/>
-      <text x="786" y="698" font-family="Arial, sans-serif" font-size="25" font-weight="900" fill="#ffffff">${escapeXml(wrap(title, 19)[0] ?? "Verified")}</text>
-      <text x="786" y="735" font-family="Arial, sans-serif" font-size="19" font-weight="500" fill="#e2e8f0">${escapeXml(wrap(scene.subtitleText, 28)[0] ?? subtitle)}</text>
+      <g clip-path="url(#calloutClip)">
+        <text x="786" y="690" font-family="Arial, sans-serif" font-size="${calloutTitle.fontSize}" font-weight="900" fill="#ffffff">${calloutTitleTspans}</text>
+        <text x="786" y="${calloutTitle.lines.length > 1 ? 738 : 730}" font-family="Arial, sans-serif" font-size="${calloutBody.fontSize}" font-weight="500" fill="#e2e8f0">${calloutBodyTspans}</text>
+      </g>
     </g>
     <path d="M840 774 L796 920" stroke="#d6a93a" stroke-width="3" opacity="0.78"/>
   </svg>`;
-}
-
-function wrap(value: string, maxChars: number): string[] {
-  const words = value.trim().split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    const next = current ? `${current} ${word}` : word;
-    if (next.length > maxChars && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = next;
-    }
-  }
-  if (current) lines.push(current);
-  return lines.length ? lines : [value];
 }
 
 function escapeXml(value: string) {
@@ -164,6 +179,74 @@ function escapeXml(value: string) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function tspans(lines: string[], input: { x: number; fontSize: number; lineGap: number }) {
+  return lines
+    .map(
+      (line, index) =>
+        `<tspan x="${input.x}" dy="${index === 0 ? 0 : Math.round(input.fontSize * input.lineGap)}">${escapeXml(
+          line
+        )}</tspan>`
+    )
+    .join("");
+}
+
+function fitTextBlock(
+  value: string,
+  input: {
+    maxWidth: number;
+    maxLines: number;
+    maxFontSize: number;
+    minFontSize: number;
+    widthFactor: number;
+    uppercase?: boolean;
+  }
+) {
+  const text = normalizeTextForSvg(input.uppercase ? value.toUpperCase() : value);
+  for (let fontSize = input.maxFontSize; fontSize >= input.minFontSize; fontSize -= 2) {
+    const lines = wrapByWidth(text, input.maxWidth, fontSize, input.widthFactor);
+    if (lines.length <= input.maxLines) return { lines, fontSize };
+  }
+  const lines = wrapByWidth(text, input.maxWidth, input.minFontSize, input.widthFactor).slice(0, input.maxLines);
+  if (lines.length) {
+    lines[lines.length - 1] = truncateToWidth(lines[lines.length - 1] ?? "", input.maxWidth, input.minFontSize, input.widthFactor);
+  }
+  return { lines: lines.length ? lines : [""], fontSize: input.minFontSize };
+}
+
+function wrapByWidth(value: string, maxWidth: number, fontSize: number, widthFactor: number) {
+  const words = value.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const safeWord = measureText(word, fontSize, widthFactor) > maxWidth ? truncateToWidth(word, maxWidth, fontSize, widthFactor) : word;
+    const next = current ? `${current} ${safeWord}` : safeWord;
+    if (measureText(next, fontSize, widthFactor) > maxWidth && current) {
+      lines.push(current);
+      current = safeWord;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+function truncateToWidth(value: string, maxWidth: number, fontSize: number, widthFactor: number) {
+  let output = value.trim();
+  while (output.length > 3 && measureText(`${output}...`, fontSize, widthFactor) > maxWidth) {
+    output = output.slice(0, -1).trimEnd();
+  }
+  return output.length < value.trim().length ? `${output}...` : output;
+}
+
+function measureText(value: string, fontSize: number, widthFactor: number) {
+  return value.length * fontSize * widthFactor;
+}
+
+function normalizeTextForSvg(value: string) {
+  return value.replace(/\s+/g, " ").trim();
 }
 
 function labelForScene(type: ReelPlan["scenes"][number]["type"]) {

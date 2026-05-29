@@ -28,10 +28,13 @@ export function normalizeSceneTimings(plan: ReelPlan, finalDurationSec: number):
     return Math.max(1.15, speech + visualHold);
   });
   const total = speechWeights.reduce((sum, duration) => sum + duration, 0);
+  const durations =
+    total <= usable
+      ? speechWeights.map((duration, index) => (index === count - 1 ? duration + (usable - total) : duration))
+      : speechWeights.map((duration) => duration * (usable / total));
   let cursor = 0;
   const scenes = plan.scenes.map((scene, index) => {
-    const weighted = speechWeights[index]! * (usable / total);
-    const duration = index === count - 1 ? Math.max(1.15, usable - cursor) : Math.max(1.15, weighted);
+    const duration = index === count - 1 ? Math.max(1.15, usable - cursor) : Math.max(1.15, durations[index]!);
     const startSec = round(cursor);
     cursor += duration;
     return {
@@ -52,6 +55,62 @@ export function normalizeSceneTimings(plan: ReelPlan, finalDurationSec: number):
     actualPlannedDurationSec: round(usable),
     scenes,
     subtitles
+  };
+}
+
+export function retimePlanToSceneAudioDurations(
+  plan: ReelPlan,
+  sceneAudioDurations: number[],
+  finalDurationSec: number
+): ReelPlan {
+  const usable = Math.max(finalDurationSec, sceneAudioDurations.reduce((sum, value) => sum + value, 0), 1);
+  let cursor = 0;
+  const scenes = plan.scenes.map((scene, index) => {
+    const audioDuration = Math.max(0.35, sceneAudioDurations[index] ?? estimateSpeechSeconds(scene.voiceoverText, plan.language));
+    const isLast = index === plan.scenes.length - 1;
+    const durationSec = isLast ? Math.max(audioDuration, usable - cursor) : audioDuration;
+    const startSec = round(cursor);
+    cursor += durationSec;
+    return {
+      ...scene,
+      startSec,
+      endSec: round(cursor),
+      durationSec: round(durationSec),
+      subtitleText: scene.subtitleText
+    };
+  });
+  const subtitles = scenes.map((scene, index) => {
+    const audioDuration = Math.max(0.35, sceneAudioDurations[index] ?? scene.durationSec);
+    return {
+      index: index + 1,
+      startSec: scene.startSec,
+      endSec: round(Math.min(scene.endSec, scene.startSec + audioDuration)),
+      text: scene.subtitleText
+    };
+  });
+  return {
+    ...plan,
+    actualPlannedDurationSec: round(scenes.at(-1)?.endSec ?? usable),
+    scenes,
+    subtitles
+  };
+}
+
+export function extendFinalSceneToDuration(plan: ReelPlan, finalDurationSec: number): ReelPlan {
+  const current = plan.scenes.at(-1)?.endSec ?? 0;
+  if (Math.abs(current - finalDurationSec) < 0.03) return plan;
+  let scenes = plan.scenes;
+  if (current < finalDurationSec && scenes.length) {
+    scenes = scenes.map((scene, index) =>
+      index === scenes.length - 1
+        ? { ...scene, endSec: round(finalDurationSec), durationSec: round(finalDurationSec - scene.startSec) }
+        : scene
+    );
+  }
+  return {
+    ...plan,
+    actualPlannedDurationSec: round(finalDurationSec),
+    scenes
   };
 }
 
