@@ -91,6 +91,13 @@ export const SceneSchema = z.object({
   voiceoverText: z.string(),
   subtitleText: z.string(),
   overlayText: z.string(),
+  visualText: z
+    .object({
+      badge: z.string().optional(),
+      title: z.string(),
+      body: z.string().optional()
+    })
+    .optional(),
   annotation: z
     .object({
       label: z.string(),

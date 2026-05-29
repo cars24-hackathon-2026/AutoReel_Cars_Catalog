@@ -4,6 +4,7 @@ import sharp from "sharp";
 import type { GenerateOptions, NormalizedCar, NormalizedImage, ReelPlan } from "@cars24/shared";
 import { CURATION_SYSTEM_PROMPT } from "./prompts/curation.js";
 import { parseOrRepairOpenAiPlan } from "./planRepair.js";
+import { fitPlanTextWithOpenAi } from "./textFit.js";
 
 export type OpenAiConfig = {
   apiKey?: string;
@@ -76,7 +77,7 @@ export async function createOpenAiReelPlan(input: {
   } as never);
   const text = extractResponseText(response);
   if (!text) throw new Error("OpenAI returned an empty curation response.");
-  return parseOrRepairOpenAiPlan({
+  const plan = parseOrRepairOpenAiPlan({
     raw: JSON.parse(text),
     requestId: input.requestId,
     car: input.car,
@@ -84,6 +85,13 @@ export async function createOpenAiReelPlan(input: {
     rejectedImages: input.rejectedImages,
     options: input.options,
     selectedVoice: input.selectedVoice
+  });
+  return fitPlanTextWithOpenAi({
+    client,
+    model: input.config.curationModel || "gpt-4o-2024-08-06",
+    plan,
+    car: input.car,
+    options: input.options
   });
 }
 

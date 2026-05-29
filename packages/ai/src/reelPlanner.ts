@@ -1,6 +1,7 @@
 import type { ApiWarning, GenerateOptions, NormalizedCar, NormalizedImage, ReelPlan } from "@cars24/shared";
 import { createMockReelPlan } from "./mockAi.js";
 import { createOpenAiReelPlan, hasUsableOpenAiKey } from "./openaiClient.js";
+import { applyDisplayTextGuardrails } from "./textFit.js";
 import { selectVoice } from "./voiceSelection.js";
 
 export type AiRuntimeConfig = {
@@ -53,7 +54,7 @@ export async function createReelPlan(input: {
         message: `OpenAI curation could not be normalized: ${summarizeOpenAiError(error)}`,
         recoverable: true
       };
-      return createMockReelPlan({
+      return applyDisplayTextGuardrails(createMockReelPlan({
         requestId: input.requestId,
         car: input.car,
         images: input.images,
@@ -63,7 +64,7 @@ export async function createReelPlan(input: {
         fallbackVoiceId: input.config.elevenLabsVoiceId,
         warnings: [warning],
         localMockAi: false
-      });
+      }));
     }
   }
 
@@ -75,7 +76,7 @@ export async function createReelPlan(input: {
       recoverable: true
     });
   }
-  return createMockReelPlan({
+  return applyDisplayTextGuardrails(createMockReelPlan({
     requestId: input.requestId,
     car: input.car,
     images: input.images,
@@ -85,7 +86,7 @@ export async function createReelPlan(input: {
     fallbackVoiceId: input.config.elevenLabsVoiceId,
     warnings,
     localMockAi: input.config.localMockAi
-  });
+  }));
 }
 
 function summarizeOpenAiError(error: unknown) {

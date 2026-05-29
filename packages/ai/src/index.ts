@@ -4,6 +4,7 @@ export * from "./mockAi.js";
 export * from "./openaiClient.js";
 export * from "./planRepair.js";
 export * from "./reelPlanner.js";
+export * from "./textFit.js";
 export * from "./voiceSelection.js";
 export * from "./prompts/curation.js";
 export * from "./prompts/imageAsset.js";
