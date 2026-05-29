@@ -9,6 +9,10 @@ Local mock/fallback mode works without paid APIs. Real AI mode uses OpenAI for c
 - Web: `http://localhost:4310`
 - API health: `http://localhost:4311/health`
 
+## Screenshots
+
+![Screenshot](./scr.png)
+
 ## Setup
 
 ```bash
