@@ -3,13 +3,14 @@
 import { ChangeEvent, FormEvent, type ReactNode, useRef, useState } from "react";
 import type { GenerateOptions, ResolveInputRequest } from "@cars24/shared";
 import { Clock3, ImagePlus, Link2, ListOrdered, Loader2, Paperclip, Sparkles, SquarePen, Volume2, VolumeX, X } from "lucide-react";
-import { extractManualDetails, resolveInput } from "@/lib/api";
+import { extractManualDetails, resolveInput, upsertCar } from "@/lib/api";
 import { extractDocumentText } from "@/lib/documentExtract";
 import { extractVehicleDetails, type ExtractedManualVehicle } from "@/lib/manualVehicleExtract";
 import { cn } from "@/lib/cn";
 import { useReelStore } from "@/store/useReelStore";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 
@@ -19,6 +20,7 @@ type ManualImage = Extract<ResolveInputRequest, { type: "manual" }>["uploadedIma
 
 export function ChatComposer() {
   const [mode, setMode] = useState<InputMode>("url");
+  const [carId, setCarId] = useState("");
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [docFile, setDocFile] = useState<File | null>(null);
   const [attachmentError, setAttachmentError] = useState<string>();
@@ -79,11 +81,17 @@ export function ChatComposer() {
         // The local extractor keeps manual intake usable when the AI endpoint is offline.
       }
       const uploadedImages = await Promise.all(imageFiles.map(toManualImage));
-      const response = await resolveInput({
-        type: "manual",
+      const payload = {
         metadata: toManualMetadata(extracted),
         uploadedImages
-      });
+      };
+      const cleanCarId = carId.trim().replace(/^@/, "");
+      const response = cleanCarId
+        ? await upsertCar(cleanCarId, payload)
+        : await resolveInput({
+            type: "manual",
+            ...payload
+          });
       applyResolve(response);
     } catch (error) {
       clearSelection(error instanceof Error ? error.message : "Could not resolve input.");
@@ -142,6 +150,15 @@ export function ChatComposer() {
           aria-label={mode === "url" ? "Cars24 URL" : "Manual vehicle description"}
           className="min-h-[92px] border-white/10 bg-surface/70 px-3 py-3 text-base focus:shadow-none"
         />
+        {mode === "manual" ? (
+          <Input
+            value={carId}
+            onChange={(event) => setCarId(event.target.value)}
+            placeholder="Optional saved car ID, e.g. DEMO123"
+            aria-label="Saved car ID for admin update"
+            className="border-white/10 bg-surface/70 font-mono text-sm"
+          />
+        ) : null}
         {(imageFiles.length || docFile || attachmentError) ? (
           <div className="flex flex-wrap items-center gap-2 px-1 text-xs font-bold">
             {imageFiles.length ? (

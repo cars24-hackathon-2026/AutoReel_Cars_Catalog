@@ -1,8 +1,9 @@
 "use client";
 
-import { CarFront, Home, Link2, Menu, Moon, Plus, Settings, SquarePen, Sun, X } from "lucide-react";
+import { CarFront, Home, Link2, LogOut, Menu, Moon, Plus, Settings, SquarePen, Sun, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useUiStore, type NotificationState } from "@/store/useUiStore";
+import { useAuthStore } from "@/store/useAuthStore";
 
 const navItems = [
   { label: "Home", icon: Home, href: "/" },
@@ -18,6 +19,7 @@ const stateStyles: Record<NotificationState, string> = {
 
 export function Sidebar() {
   const { theme, setTheme, mobileSidebarOpen, setMobileSidebarOpen, notifications } = useUiStore();
+  const { logout } = useAuthStore();
   const recent = notifications.slice(0, 5);
 
   return (
@@ -113,6 +115,18 @@ export function Sidebar() {
           >
             <Settings size={23} />
           </a>
+          <button
+            type="button"
+            title="Logout"
+            className="flex h-12 w-12 items-center justify-center rounded-card text-steel hover:bg-red-500/20 hover:text-red-400 transition"
+            onClick={() => {
+              logout();
+              setMobileSidebarOpen(false);
+            }}
+            aria-label="Logout"
+          >
+            <LogOut size={23} />
+          </button>
           <div className="flex w-12 flex-col rounded-full border border-white/10 bg-surface/70 p-1">
             <button
               type="button"

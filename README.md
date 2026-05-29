@@ -94,6 +94,31 @@ The API serves videos at:
 http://localhost:4311/media/<requestId>/final.mp4
 ```
 
+Generation is asynchronous. `POST /api/generate-reel` returns a `jobId` immediately, and the UI polls:
+
+```text
+http://localhost:4311/api/jobs/<jobId>
+```
+
+## Saved Car + Consumer APIs
+
+For the demo, admin-updated car metadata, photos, jobs, and generated content are persisted in SQLite at:
+
+```text
+outputs/demo-content.sqlite
+```
+
+Useful endpoints:
+
+```text
+PUT  /api/cars/<carId>
+GET  /api/cars/<carId>
+GET  /api/cars/<carId>/generated-content
+GET  /api/cars/<carId>/generated-content?includePlan=true
+```
+
+`GET /api/cars/<carId>/generated-content` returns playable MP4 URLs for consumer surfaces such as CDPs, WhatsApp bots, or landing pages.
+
 ## Smoke Tests
 
 ```bash

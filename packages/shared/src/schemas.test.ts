@@ -35,5 +35,6 @@ describe("shared schemas", () => {
     expect(ResolveInputRequestSchema.parse({ type: "carId", carId: "@11403695190" }).carId).toBe(
       "@11403695190"
     );
+    expect(ResolveInputRequestSchema.parse({ type: "carId", carId: "DEMO123" }).carId).toBe("DEMO123");
   });
 });

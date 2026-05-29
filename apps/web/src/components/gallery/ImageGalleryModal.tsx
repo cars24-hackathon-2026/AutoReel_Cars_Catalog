@@ -34,18 +34,18 @@ export function ImageGalleryModal({
   return (
     <Modal open={index !== null && Boolean(image)} title={`Image ${(index ?? 0) + 1} of ${images.length}`} onClose={onClose}>
       {image ? (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <div className="relative overflow-hidden rounded-card border border-white/10 bg-black/30">
-            <img src={image.url} alt={image.roleHint || "Vehicle image"} className="max-h-[70vh] w-full object-contain" />
+            <img src={image.url} alt={image.roleHint || "Vehicle image"} className="max-h-[60vh] w-full object-contain sm:max-h-[70vh]" />
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-black text-ink">{image.roleHint || "Vehicle image"}</p>
-              <p className="text-sm text-steel">
+            <div className="min-w-0">
+              <p className="text-sm font-black text-ink truncate">{image.roleHint || "Vehicle image"}</p>
+              <p className="text-xs sm:text-sm text-steel">
                 {usedMap.get(image.id) ? `Used in ${usedMap.get(image.id)?.type}` : "Validated candidate"}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-shrink-0">
               <Button variant="secondary" onClick={() => onIndex(Math.max(0, (index ?? 0) - 1))} icon={<ChevronLeft size={18} />}>
                 Prev
               </Button>

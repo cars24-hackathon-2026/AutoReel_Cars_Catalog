@@ -2,18 +2,20 @@
 
 import { ChangeEvent, useMemo, useState } from "react";
 import { CheckCircle2, FileText, ImagePlus, Loader2, Sparkles } from "lucide-react";
-import { resolveInput } from "@/lib/api";
+import { resolveInput, upsertCar } from "@/lib/api";
 import { extractDocumentText } from "@/lib/documentExtract";
 import { extractVehicleDetails } from "@/lib/manualVehicleExtract";
 import { useReelStore } from "@/store/useReelStore";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
 
 type SafeMime = "image/jpeg" | "image/png" | "image/webp" | "image/svg+xml";
 
 export function ModeAwarePromptBox() {
+  const [carId, setCarId] = useState("");
   const [details, setDetails] = useState("");
   const [docName, setDocName] = useState("");
   const [docText, setDocText] = useState("");
@@ -62,11 +64,11 @@ export function ModeAwarePromptBox() {
 
   async function confirmManual() {
     setConfirmOpen(false);
-    setIntent(details || docText.slice(0, 220));
+    const cleanCarId = carId.trim().replace(/^@/, "");
+    setIntent(cleanCarId ? `@${cleanCarId} ${details || docText.slice(0, 180)}` : details || docText.slice(0, 220));
     startResolve();
     try {
-      const response = await resolveInput({
-        type: "manual",
+      const payload = {
         metadata: {
           make: extracted.make,
           model: extracted.model,
@@ -84,7 +86,13 @@ export function ModeAwarePromptBox() {
           imperfections: extracted.imperfections
         },
         uploadedImages: files
-      });
+      };
+      const response = cleanCarId
+        ? await upsertCar(cleanCarId, payload)
+        : await resolveInput({
+            type: "manual",
+            ...payload
+          });
       applyResolve(response);
     } catch (error) {
       clearSelection(error instanceof Error ? error.message : "Manual input could not be resolved.");
@@ -121,6 +129,11 @@ export function ModeAwarePromptBox() {
         onChange={(event) => setDetails(event.target.value)}
         placeholder="Example: 2020 Hyundai Creta SX petrol automatic, 42,000 km, second owner, white, in Delhi, Rs 9.8 lakh. Highlights: sunroof, touchscreen, alloys. Issues: small bumper scratch."
       />
+
+      <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-steel">
+        Car ID for saved update
+        <Input value={carId} onChange={(event) => setCarId(event.target.value)} placeholder="Example: DEMO123 or 11403695190" />
+      </label>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
         <div className="rounded-card border border-white/10 bg-black/10 p-3">
@@ -164,6 +177,12 @@ export function ModeAwarePromptBox() {
                 </div>
               ))}
           </div>
+          {carId.trim() ? (
+            <div className="rounded-card bg-white/5 p-3 text-sm">
+              <span className="block text-xs font-bold uppercase text-steel">carId</span>
+              <span className="font-semibold text-ink">{carId.trim().replace(/^@/, "")}</span>
+            </div>
+          ) : null}
           <Button onClick={confirmManual}>Use this car</Button>
         </div>
       </Modal>

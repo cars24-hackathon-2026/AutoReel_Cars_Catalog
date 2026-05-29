@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type {
   GenerateOptions,
   GenerateReelResponse,
+  JobStatus,
   NormalizedCar,
   NormalizedImage,
   ResolveInputResponse
@@ -46,6 +47,7 @@ type ReelStore = {
   startResolve: () => void;
   stopResolve: () => void;
   startGeneration: () => void;
+  applyJobStatus: (job: JobStatus) => void;
   finishGeneration: (response: GenerateReelResponse) => void;
   failGeneration: (message: string) => void;
 };
@@ -126,6 +128,21 @@ export const useReelStore = create<ReelStore>((set, get) => ({
         state: index < 2 ? "done" : index === 2 ? "running" : "idle"
       }))
     }),
+  applyJobStatus: (job) =>
+    set((state) => ({
+      isGenerating: job.status === "queued" || job.status === "running",
+      output: job.requestId
+        ? {
+            jobId: job.jobId,
+            requestId: job.requestId,
+            status: job.status,
+            videos: job.videos,
+            warnings: job.warnings
+          }
+        : state.output,
+      warnings: job.warnings.map((warning) => warning.message),
+      generationSteps: stepsForJob(job)
+    })),
   finishGeneration: (response) =>
     set({
       isGenerating: false,
@@ -143,3 +160,19 @@ export const useReelStore = create<ReelStore>((set, get) => ({
       }))
     })
 }));
+
+function stepsForJob(job: JobStatus): GenerationStep[] {
+  if (job.status === "done") return steps.map((label) => ({ label, state: "done" }));
+  if (job.status === "failed") {
+    const failedIndex = Math.max(2, steps.indexOf(job.step ?? "AI curation"));
+    return steps.map((label, index) => ({
+      label,
+      state: index < failedIndex ? "done" : index === failedIndex ? "failed" : "idle"
+    }));
+  }
+  const activeIndex = Math.max(2, steps.indexOf(job.step ?? "AI curation"));
+  return steps.map((label, index) => ({
+    label,
+    state: index < activeIndex ? "done" : index === activeIndex ? "running" : "idle"
+  }));
+}

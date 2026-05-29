@@ -52,13 +52,36 @@ curl -fsS \
   -d @/tmp/cars24-real-generate-payload.json \
   http://localhost:4311/api/generate-reel >/tmp/cars24-real-generate.json
 
+node <<'NODE' >/tmp/cars24-real-job-final.json
+const fs = require("fs");
+(async () => {
+  const response = JSON.parse(fs.readFileSync("/tmp/cars24-real-generate.json", "utf8"));
+  let job;
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, attempt < 2 ? 600 : 1500));
+    const res = await fetch(`http://localhost:4311/api/jobs/${response.jobId}`);
+    if (!res.ok) throw new Error(`Job poll failed with HTTP ${res.status}`);
+    job = await res.json();
+    if (job.status === "done" || job.status === "failed") break;
+  }
+  if (!job || job.status !== "done") {
+    console.error(JSON.stringify(job ?? response, null, 2));
+    process.exit(1);
+  }
+  process.stdout.write(JSON.stringify(job));
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+NODE
+
 node <<'NODE'
 const fs = require("fs");
-const response = JSON.parse(fs.readFileSync("/tmp/cars24-real-generate.json", "utf8"));
-const first = response.videos?.[0];
-console.log("Status:", response.status);
+const job = JSON.parse(fs.readFileSync("/tmp/cars24-real-job-final.json", "utf8"));
+const first = job.videos?.[0];
+console.log("Status:", job.status);
 console.log("Selected voice:", first?.plan?.selectedVoice?.label || first?.plan?.selectedVoice?.provider);
-console.log("Warnings:", (response.warnings || []).map(w => `${w.code}: ${w.message}`).join(" | ") || "none");
+console.log("Warnings:", (job.warnings || []).map(w => `${w.code}: ${w.message}`).join(" | ") || "none");
 console.log("Video URL:", first?.url);
 console.log("Local path:", first?.localPath);
 NODE

@@ -20,24 +20,26 @@ export function Modal({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center sm:p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           role="dialog"
           aria-modal="true"
+          onClick={onClose}
         >
           <motion.div
-            className="glass-card max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-card shadow-lift"
-            initial={{ opacity: 0, scale: 0.96, y: 20 }}
+            className="glass-card max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-card shadow-lift sm:rounded-xl"
+            initial={{ opacity: 0, scale: 0.96, y: 40 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 12 }}
+            exit={{ opacity: 0, scale: 0.97, y: 40 }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <h2 className="text-lg font-bold text-ink">{title}</h2>
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-surface/50 px-4 py-3 backdrop-blur-sm sm:px-5 sm:py-4">
+              <h2 className="text-base font-bold text-ink sm:text-lg">{title}</h2>
               <Button variant="ghost" aria-label="Close modal" onClick={onClose} icon={<X size={18} />} />
             </div>
-            <div className="max-h-[76vh] overflow-auto p-5">{children}</div>
+            <div className="max-h-[calc(85vh-56px)] overflow-y-auto p-4 sm:max-h-[calc(85vh-64px)] sm:p-5">{children}</div>
           </motion.div>
         </motion.div>
       ) : null}

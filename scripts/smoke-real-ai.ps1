@@ -46,9 +46,22 @@ $response = Invoke-RestMethod `
   -ContentType "application/json" `
   -Body $payload
 
-$first = $response.videos[0]
-Write-Host "Status: $($response.status)"
+$job = $null
+for ($i = 0; $i -lt 240; $i++) {
+  Start-Sleep -Milliseconds $(if ($i -lt 2) { 600 } else { 1500 })
+  $job = Invoke-RestMethod -Uri "http://localhost:4311/api/jobs/$($response.jobId)" -Method Get
+  if ($job.status -eq "done" -or $job.status -eq "failed") {
+    break
+  }
+}
+if (!$job -or $job.status -ne "done") {
+  $job | ConvertTo-Json -Depth 20 | Write-Host
+  throw "Generation did not finish successfully."
+}
+
+$first = $job.videos[0]
+Write-Host "Status: $($job.status)"
 Write-Host "Selected voice: $($first.plan.selectedVoice.label)"
-Write-Host "Warnings: $(([string[]]($response.warnings | ForEach-Object { \"$($_.code): $($_.message)\" })) -join ' | ')"
+Write-Host "Warnings: $(([string[]]($job.warnings | ForEach-Object { \"$($_.code): $($_.message)\" })) -join ' | ')"
 Write-Host "Video URL: $($first.url)"
 Write-Host "Local path: $($first.localPath)"

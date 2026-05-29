@@ -1,15 +1,18 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Clipboard, Play } from "lucide-react";
+import { API_BASE } from "@/lib/api";
 import { useReelStore } from "@/store/useReelStore";
+import { Button } from "@/components/ui/Button";
 import { DebugPlanDrawer } from "@/components/generation/DebugPlanDrawer";
 import { DownloadActions } from "./DownloadActions";
 
 export function VideoPreview() {
-  const { images, isGenerating, output } = useReelStore();
+  const { car, images, isGenerating, output } = useReelStore();
   const video = output?.videos[0];
   const previewImage = video?.plan.scenes[0]?.imageUrl || images[0]?.url;
   const status = isGenerating ? "Rendering" : video ? "Ready" : "Preview";
+  const consumerUrl = car ? `${API_BASE}/api/cars/${encodeURIComponent(car.id)}/generated-content` : undefined;
 
   return (
     <section id="output" className="flex h-full w-full flex-col items-center justify-center gap-4">
@@ -47,9 +50,25 @@ export function VideoPreview() {
       {video ? (
         <div className="flex flex-wrap justify-center gap-2">
           <DownloadActions url={video.url} />
+          {consumerUrl ? <ConsumerApiAction url={consumerUrl} /> : null}
           <DebugPlanDrawer />
         </div>
       ) : null}
     </section>
+  );
+}
+
+function ConsumerApiAction({ url }: { url: string }) {
+  return (
+    <Button
+      variant="secondary"
+      icon={<Clipboard size={18} />}
+      onClick={() => {
+        void navigator.clipboard?.writeText(url);
+      }}
+      title={url}
+    >
+      Consumer API
+    </Button>
   );
 }

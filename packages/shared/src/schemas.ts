@@ -182,16 +182,33 @@ export const ReelPlanSchema = z.object({
   warnings: z.array(ApiWarningSchema)
 });
 
-const ManualUploadImageSchema = z.object({
+export const ManualUploadImageSchema = z.object({
   name: z.string().min(1),
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/svg+xml"]),
   dataUrl: z.string().min(1)
 });
 
+export const ManualMetadataSchema = z.object({
+  make: z.string().optional(),
+  model: z.string().optional(),
+  variant: z.string().optional(),
+  year: z.coerce.number().int().min(1900).max(2100).optional(),
+  price: z.string().optional(),
+  city: z.string().optional(),
+  fuel: z.string().optional(),
+  transmission: z.string().optional(),
+  odometerKm: z.coerce.number().int().nonnegative().optional(),
+  ownerCount: z.coerce.number().int().nonnegative().optional(),
+  color: z.string().optional(),
+  highlights: z.array(z.string()).default([]),
+  features: z.array(z.string()).default([]),
+  imperfections: z.array(z.string()).default([])
+});
+
 export const ResolveInputRequestSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("carId"),
-    carId: z.string().regex(/^@?\d{4,}$/)
+    carId: z.string().regex(/^@?[A-Za-z0-9_-]{3,64}$/)
   }),
   z.object({
     type: z.literal("url"),
@@ -199,22 +216,7 @@ export const ResolveInputRequestSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("manual"),
-    metadata: z.object({
-      make: z.string().optional(),
-      model: z.string().optional(),
-      variant: z.string().optional(),
-      year: z.coerce.number().int().min(1900).max(2100).optional(),
-      price: z.string().optional(),
-      city: z.string().optional(),
-      fuel: z.string().optional(),
-      transmission: z.string().optional(),
-      odometerKm: z.coerce.number().int().nonnegative().optional(),
-      ownerCount: z.coerce.number().int().nonnegative().optional(),
-      color: z.string().optional(),
-      highlights: z.array(z.string()).default([]),
-      features: z.array(z.string()).default([]),
-      imperfections: z.array(z.string()).default([])
-    }),
+    metadata: ManualMetadataSchema,
     uploadedImages: z.array(ManualUploadImageSchema).max(MAX_IMAGES)
   })
 ]);
@@ -262,6 +264,31 @@ export const GenerateReelResponseSchema = z.object({
   warnings: z.array(ApiWarningSchema)
 });
 
+export const UpsertCarRequestSchema = z.object({
+  metadata: ManualMetadataSchema,
+  uploadedImages: z.array(ManualUploadImageSchema).max(MAX_IMAGES).default([])
+});
+
+export const GeneratedContentItemSchema = z.object({
+  id: z.string(),
+  carId: z.string(),
+  requestId: z.string(),
+  jobId: z.string(),
+  reelMode: z.enum(REEL_MODES),
+  durationSec: z.number().positive(),
+  videoUrl: z.string().url(),
+  localPath: z.string(),
+  createdAt: z.string(),
+  warnings: z.array(ApiWarningSchema),
+  plan: ReelPlanSchema.optional()
+});
+
+export const GeneratedContentListResponseSchema = z.object({
+  carId: z.string(),
+  car: NormalizedCarSchema.optional(),
+  items: z.array(GeneratedContentItemSchema)
+});
+
 export const JobStatusSchema = z.object({
   jobId: z.string(),
   requestId: z.string().optional(),
@@ -282,5 +309,8 @@ export type ResolveInputResponse = z.infer<typeof ResolveInputResponseSchema>;
 export type GenerateReelRequest = z.infer<typeof GenerateReelRequestSchema>;
 export type GenerateReelResponse = z.infer<typeof GenerateReelResponseSchema>;
 export type GenerateOptions = z.infer<typeof GenerateOptionsSchema>;
+export type UpsertCarRequest = z.infer<typeof UpsertCarRequestSchema>;
+export type GeneratedContentItem = z.infer<typeof GeneratedContentItemSchema>;
+export type GeneratedContentListResponse = z.infer<typeof GeneratedContentListResponseSchema>;
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 export type RenderResult = z.infer<typeof RenderResultSchema>;

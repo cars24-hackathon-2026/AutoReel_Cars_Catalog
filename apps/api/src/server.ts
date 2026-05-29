@@ -9,8 +9,10 @@ import { scrapeCars24Url } from "@cars24/scraper";
 import {
   GenerateReelRequestSchema,
   ResolveInputRequestSchema,
+  UpsertCarRequestSchema,
   VERSION,
   type ApiWarning,
+  type GenerateReelRequest,
   type GenerateReelResponse,
   type NormalizedImage,
   type ReelPlan,
@@ -19,11 +21,13 @@ import {
 import { concatAudioSegments, createSilentAudio, probeAudioDuration, renderReel, retimePlanToSceneAudioDurations } from "@cars24/video";
 import { z } from "zod";
 import { loadConfig } from "./config.js";
+import { cleanCarId, DemoContentStore } from "./services/contentStore.js";
 import { createJob, getJob, updateJob } from "./services/jobs.js";
-import { resolveManualInput } from "./services/manualInput.js";
+import { resolveManualInput, resolveUpsertCarInput } from "./services/manualInput.js";
 import { loadMockCar } from "./services/mockCatalog.js";
 
 const config = loadConfig();
+const contentStore = new DemoContentStore(config.contentDbPath);
 const ManualExtractRequestSchema = z.object({
   text: z.string().min(1).max(30000)
 });
@@ -85,6 +89,58 @@ app.get("/api/mock-cars/:carId", async (request, reply) => {
   return result;
 });
 
+app.put("/api/cars/:carId", async (request, reply) => {
+  const { carId } = request.params as { carId: string };
+  if (!isSafeCarId(carId)) return reply.code(400).send({ error: "Invalid car ID." });
+  const parsed = UpsertCarRequestSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: "Invalid car update request.", details: parsed.error.flatten() });
+  }
+  const existing = contentStore.getCar(carId);
+  const normalized = resolveUpsertCarInput({
+    carId,
+    request: parsed.data,
+    existing
+  });
+  return contentStore.upsertCar(normalized);
+});
+
+app.get("/api/cars/:carId", async (request, reply) => {
+  const { carId } = request.params as { carId: string };
+  if (!isSafeCarId(carId)) return reply.code(400).send({ error: "Invalid car ID." });
+  const saved = contentStore.getCar(carId);
+  if (saved) return saved;
+  const result = await loadMockCar({
+    repoRoot: config.repoRoot,
+    publicBaseUrl: config.publicBaseUrl,
+    carId
+  });
+  if (!result) {
+    return reply.code(404).send({
+      images: [],
+      rejectedImages: [],
+      warnings: [{ code: "CAR_NOT_FOUND", message: "Car ID not found.", recoverable: true }]
+    });
+  }
+  return { ...result, warnings: [] };
+});
+
+app.get("/api/cars/:carId/generated-content", async (request, reply) => {
+  const { carId } = request.params as { carId: string };
+  const { includePlan } = request.query as { includePlan?: string };
+  if (!isSafeCarId(carId)) return reply.code(400).send({ error: "Invalid car ID." });
+  const savedCar = contentStore.getCar(carId);
+  const fallbackCar = savedCar
+    ? undefined
+    : await loadMockCar({ repoRoot: config.repoRoot, publicBaseUrl: config.publicBaseUrl, carId });
+  const content = contentStore.listGeneratedContent(carId, includePlan === "true");
+  return {
+    carId: cleanCarId(carId),
+    car: content.car ?? fallbackCar?.car,
+    items: content.items
+  };
+});
+
 app.post("/api/resolve-input", async (request, reply) => {
   const parsed = ResolveInputRequestSchema.safeParse(request.body);
   if (!parsed.success) {
@@ -92,7 +148,8 @@ app.post("/api/resolve-input", async (request, reply) => {
   }
 
   if (parsed.data.type === "carId") {
-    const result = await loadMockCar({
+    const saved = contentStore.getCar(parsed.data.carId);
+    const result = saved ?? await loadMockCar({
       repoRoot: config.repoRoot,
       publicBaseUrl: config.publicBaseUrl,
       carId: parsed.data.carId
@@ -165,20 +222,91 @@ app.post("/api/generate-reel", async (request, reply) => {
   const jobId = nanoid(12);
   const requestId = nanoid(10);
   createJob(jobId);
+  const response: GenerateReelResponse = {
+    jobId,
+    requestId,
+    status: "queued",
+    videos: [],
+    warnings: []
+  };
+  updateJob(jobId, { requestId, status: "queued", step: "Queued", progress: 0, videos: [], warnings: [] });
+  contentStore.createGenerationJob({
+    jobId,
+    requestId,
+    carId: parsed.data.car.id,
+    status: "queued",
+    step: "Queued",
+    progress: 0,
+    videos: [],
+    warnings: []
+  });
+  setImmediate(() => {
+    void runGenerationJob(jobId, requestId, parsed.data).catch((error) => {
+      app.log.error({ error, jobId, requestId }, "Background reel generation crashed.");
+    });
+  });
+  return reply.code(202).send(response);
+});
+
+app.get("/api/jobs/:jobId", async (request, reply) => {
+  const { jobId } = request.params as { jobId: string };
+  const job = getJob(jobId) ?? contentStore.getGenerationJob(jobId);
+  if (!job) return reply.code(404).send({ error: "Job not found." });
+  return job;
+});
+
+app.get("/mock-assets/:filename", async (request, reply) => {
+  const { filename } = request.params as { filename: string };
+  const safeName = basename(filename);
+  const filePath = resolve(config.repoRoot, "data", "mock-erp", "assets", safeName);
+  if (!filePath.startsWith(resolve(config.repoRoot, "data", "mock-erp", "assets"))) {
+    return reply.code(403).send({ error: "Forbidden" });
+  }
+  try {
+    await access(filePath);
+  } catch {
+    return reply.code(404).send({ error: "Asset not found" });
+  }
+  reply.type(contentTypeFor(filePath));
+  return reply.send(createReadStream(filePath));
+});
+
+app.get("/media/:requestId/:filename", async (request, reply) => {
+  const { requestId, filename } = request.params as { requestId: string; filename: string };
+  if (!/^[a-zA-Z0-9_-]+$/.test(requestId) || !/^[a-zA-Z0-9_.-]+$/.test(filename)) {
+    return reply.code(400).send({ error: "Invalid media path." });
+  }
+  const filePath = resolve(config.repoRoot, "outputs", requestId, basename(filename));
+  const safeRoot = resolve(config.repoRoot, "outputs", requestId);
+  if (!filePath.startsWith(safeRoot)) {
+    return reply.code(403).send({ error: "Forbidden" });
+  }
+  try {
+    const info = await stat(filePath);
+    reply.header("content-length", info.size);
+  } catch {
+    return reply.code(404).send({ error: "Media not found." });
+  }
+  reply.type(contentTypeFor(filePath));
+  return reply.send(createReadStream(filePath));
+});
+
+async function runGenerationJob(jobId: string, requestId: string, payload: GenerateReelRequest) {
   const warnings: ApiWarning[] = [];
   const videos: RenderResult[] = [];
-  updateJob(jobId, { requestId, status: "running", step: "AI curation", progress: 0.18 });
+  contentStore.upsertCar({ car: payload.car, images: payload.images, rejectedImages: [] });
+  patchJob(jobId, { requestId, status: "running", step: "AI curation", progress: 0.18, warnings, videos });
 
   try {
-    for (let index = 0; index < parsed.data.options.reelCount; index += 1) {
-      const reelRequestId = parsed.data.options.reelCount === 1 ? requestId : `${requestId}-${index + 1}`;
+    for (let index = 0; index < payload.options.reelCount; index += 1) {
+      const reelRequestId = payload.options.reelCount === 1 ? requestId : `${requestId}-${index + 1}`;
       const outputDir = join(config.repoRoot, "outputs", reelRequestId);
       const plan = await createReelPlan({
         requestId: reelRequestId,
-        car: parsed.data.car,
-        images: parsed.data.images,
+        car: payload.car,
+        images: payload.images,
         rejectedImages: [],
-        options: parsed.data.options,
+        options: payload.options,
         config: {
           localMockAi: config.localMockAi,
           enableAiImageAssets: config.enableAiImageAssets,
@@ -191,16 +319,16 @@ app.post("/api/generate-reel", async (request, reply) => {
         }
       });
       warnings.push(...plan.warnings);
-      updateJob(jobId, { step: "Voice generation", progress: 0.42, warnings });
+      patchJob(jobId, { step: "Voice generation", progress: 0.42, warnings: [...warnings] });
 
       let audioPath = join(outputDir, "voiceover.mp3");
       let finalPlan = plan;
-      let imagesForRender = parsed.data.images as NormalizedImage[];
+      let imagesForRender = payload.images as NormalizedImage[];
       let sceneTimingsLocked = false;
-      let audioDurationSec: number = parsed.data.options.durationSec;
+      let audioDurationSec: number = payload.options.durationSec;
       const shouldUseElevenLabs =
         !config.localMockAi &&
-        parsed.data.options.audioMode === "voiceover" &&
+        payload.options.audioMode === "voiceover" &&
         plan.selectedVoice.provider === "elevenlabs";
 
       if (shouldUseElevenLabs) {
@@ -243,7 +371,7 @@ app.post("/api/generate-reel", async (request, reply) => {
             warnings.push({ code: "ELEVENLABS_FALLBACK", message: voice.reason, recoverable: true });
             await createSilentAudio({
               ffmpegPath: config.ffmpegPath,
-              durationSec: parsed.data.options.durationSec,
+              durationSec: payload.options.durationSec,
               outputPath: audioPath,
               logFile: join(outputDir, "render.log")
             });
@@ -257,7 +385,7 @@ app.post("/api/generate-reel", async (request, reply) => {
         });
         await createSilentAudio({
           ffmpegPath: config.ffmpegPath,
-          durationSec: parsed.data.options.durationSec,
+          durationSec: payload.options.durationSec,
           outputPath: audioPath,
           logFile: join(outputDir, "render.log")
         });
@@ -265,10 +393,10 @@ app.post("/api/generate-reel", async (request, reply) => {
 
       audioDurationSec = sceneTimingsLocked
         ? audioDurationSec
-        : await probeAudioDuration(config.ffprobePath, audioPath).catch(() => parsed.data.options.durationSec);
+        : await probeAudioDuration(config.ffprobePath, audioPath).catch(() => payload.options.durationSec);
 
-      if (audioDurationSec > parsed.data.options.durationSec + 0.25 && shouldUseElevenLabs && !sceneTimingsLocked) {
-        updateJob(jobId, { step: "Script + timing", progress: 0.5 });
+      if (audioDurationSec > payload.options.durationSec + 0.25 && shouldUseElevenLabs && !sceneTimingsLocked) {
+        patchJob(jobId, { step: "Script + timing", progress: 0.5, warnings: [...warnings] });
         finalPlan = compressPlanScript(plan);
         audioPath = join(outputDir, "voiceover-compressed.mp3");
         const retry = await generateElevenLabsVoiceover({
@@ -285,11 +413,11 @@ app.post("/api/generate-reel", async (request, reply) => {
         }
       }
 
-      updateJob(jobId, { step: "Image assets", progress: 0.62, warnings });
+      patchJob(jobId, { step: "Image assets", progress: 0.62, warnings: [...warnings] });
       const imageAssets = await prepareAiImageAssets({
         plan: finalPlan,
         images: imagesForRender,
-        options: parsed.data.options,
+        options: payload.options,
         config: {
           enableAiImageAssets: config.enableAiImageAssets,
           apiKey: config.openAiApiKey,
@@ -302,7 +430,7 @@ app.post("/api/generate-reel", async (request, reply) => {
       imagesForRender = imageAssets.images;
       warnings.push(...imageAssets.warnings);
 
-      updateJob(jobId, { step: "FFmpeg render", progress: 0.72, warnings });
+      patchJob(jobId, { step: "FFmpeg render", progress: 0.72, warnings: [...warnings] });
       const rendered = await renderReel({
         plan: finalPlan,
         images: imagesForRender,
@@ -318,78 +446,52 @@ app.post("/api/generate-reel", async (request, reply) => {
         }
       });
 
-      videos.push({
+      const video: RenderResult = {
         url: rendered.publicUrl,
         localPath: toRepoRelative(rendered.finalPath),
         durationSec: rendered.durationSec,
         plan: rendered.plan
+      };
+      videos.push(video);
+      contentStore.saveGeneratedContent({
+        carId: payload.car.id,
+        jobId,
+        requestId: reelRequestId,
+        video,
+        warnings: [...warnings]
+      });
+      patchJob(jobId, {
+        status: "running",
+        step: "Saving output",
+        progress: 0.9,
+        videos: [...videos],
+        warnings: [...warnings]
       });
     }
 
-    const response: GenerateReelResponse = {
-      jobId,
-      requestId,
-      status: "done",
-      videos,
-      warnings
-    };
-    updateJob(jobId, { status: "done", step: "Ready", progress: 1, videos, warnings });
-    return response;
+    patchJob(jobId, { status: "done", step: "Ready", progress: 1, videos, warnings });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Reel generation failed.";
-    updateJob(jobId, { status: "failed", step: "failed", progress: 1, error: message, warnings });
-    return reply.code(500).send({
-      jobId,
-      requestId,
+    const failedWarnings = [...warnings, { code: "RENDER_FAILED", message, recoverable: false }];
+    patchJob(jobId, {
       status: "failed",
+      step: "failed",
+      progress: 1,
+      error: message,
       videos,
-      warnings: [...warnings, { code: "RENDER_FAILED", message, recoverable: false }]
+      warnings: failedWarnings
     });
   }
-});
+}
 
-app.get("/api/jobs/:jobId", async (request, reply) => {
-  const { jobId } = request.params as { jobId: string };
-  const job = getJob(jobId);
-  if (!job) return reply.code(404).send({ error: "Job not found." });
-  return job;
-});
+function patchJob(jobId: string, patch: Parameters<typeof updateJob>[1]) {
+  updateJob(jobId, patch);
+  contentStore.updateGenerationJob(jobId, patch);
+}
 
-app.get("/mock-assets/:filename", async (request, reply) => {
-  const { filename } = request.params as { filename: string };
-  const safeName = basename(filename);
-  const filePath = resolve(config.repoRoot, "data", "mock-erp", "assets", safeName);
-  if (!filePath.startsWith(resolve(config.repoRoot, "data", "mock-erp", "assets"))) {
-    return reply.code(403).send({ error: "Forbidden" });
-  }
-  try {
-    await access(filePath);
-  } catch {
-    return reply.code(404).send({ error: "Asset not found" });
-  }
-  reply.type(contentTypeFor(filePath));
-  return reply.send(createReadStream(filePath));
-});
-
-app.get("/media/:requestId/:filename", async (request, reply) => {
-  const { requestId, filename } = request.params as { requestId: string; filename: string };
-  if (!/^[a-zA-Z0-9_-]+$/.test(requestId) || !/^[a-zA-Z0-9_.-]+$/.test(filename)) {
-    return reply.code(400).send({ error: "Invalid media path." });
-  }
-  const filePath = resolve(config.repoRoot, "outputs", requestId, basename(filename));
-  const safeRoot = resolve(config.repoRoot, "outputs", requestId);
-  if (!filePath.startsWith(safeRoot)) {
-    return reply.code(403).send({ error: "Forbidden" });
-  }
-  try {
-    const info = await stat(filePath);
-    reply.header("content-length", info.size);
-  } catch {
-    return reply.code(404).send({ error: "Media not found." });
-  }
-  reply.type(contentTypeFor(filePath));
-  return reply.send(createReadStream(filePath));
-});
+function isSafeCarId(carId: string) {
+  return /^[a-zA-Z0-9_-]{3,64}$/.test(cleanCarId(carId));
+}
 
 function contentTypeFor(filePath: string) {
   if (filePath.endsWith(".mp4")) return "video/mp4";

@@ -1,8 +1,11 @@
 import type {
+  GeneratedContentListResponse,
   GenerateReelRequest,
   GenerateReelResponse,
+  JobStatus,
   ResolveInputRequest,
-  ResolveInputResponse
+  ResolveInputResponse,
+  UpsertCarRequest
 } from "@cars24/shared";
 
 type ManualMetadata = Extract<ResolveInputRequest, { type: "manual" }>["metadata"];
@@ -33,6 +36,25 @@ export async function generateReel(payload: GenerateReelRequest): Promise<Genera
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload)
   });
+  return parseJson(response);
+}
+
+export async function upsertCar(carId: string, payload: UpsertCarRequest): Promise<ResolveInputResponse> {
+  const response = await fetch(`${API_BASE}/api/cars/${encodeURIComponent(carId)}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  return parseJson(response);
+}
+
+export async function getGenerationJob(jobId: string): Promise<JobStatus> {
+  const response = await fetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}`);
+  return parseJson(response);
+}
+
+export async function getGeneratedContent(carId: string): Promise<GeneratedContentListResponse> {
+  const response = await fetch(`${API_BASE}/api/cars/${encodeURIComponent(carId)}/generated-content`);
   return parseJson(response);
 }
 

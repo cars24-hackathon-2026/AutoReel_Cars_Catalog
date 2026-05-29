@@ -8,6 +8,7 @@ dotenv.config();
 
 export type AppConfig = {
   repoRoot: string;
+  contentDbPath: string;
   apiPort: number;
   publicBaseUrl: string;
   localMockAi: boolean;
@@ -30,6 +31,7 @@ export function loadConfig(): AppConfig {
   const apiPort = numberEnv("API_PORT", 4311);
   return {
     repoRoot,
+    contentDbPath: process.env.CONTENT_DB_PATH || join(repoRoot, "outputs", "demo-content.sqlite"),
     apiPort,
     publicBaseUrl: process.env.LOCAL_PUBLIC_BASE_URL || `http://localhost:${apiPort}`,
     localMockAi: boolEnv("LOCAL_MOCK_AI", false),
