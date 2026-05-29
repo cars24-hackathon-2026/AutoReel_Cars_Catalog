@@ -1,0 +1,31 @@
+{
+  "name": "@cars24/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cars24/ai": "workspace:*",
+    "@cars24/scraper": "workspace:*",
+    "@cars24/shared": "workspace:*",
+    "@cars24/video": "workspace:*",
+    "@fastify/cors": "^10.0.1",
+    "dotenv": "^16.5.0",
+    "fastify": "^5.3.3",
+    "nanoid": "^5.1.5",
+    "pino": "^9.7.0",
+    "zod": "^3.25.30"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}

@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    env_file:
+      - .env.docker
+    environment:
+      NODE_ENV: production
+      API_PORT: 4311
+      LOCAL_PUBLIC_BASE_URL: http://localhost:4311
+    ports:
+      - "4311:4311"
+    volumes:
+      - ./outputs:/app/outputs
+      - ./tmp:/app/tmp
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    env_file:
+      - .env.docker
+    environment:
+      NODE_ENV: production
+      WEB_PORT: 4310
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:4311
+    ports:
+      - "4310:4310"
+    depends_on:
+      - api

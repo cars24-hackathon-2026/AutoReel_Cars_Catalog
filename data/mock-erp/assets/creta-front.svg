@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="White Hyundai Creta front three-quarter mock image">
+  <defs>
+    <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#f8fafc"/>
+    </linearGradient>
+    <linearGradient id="car" x1="0" x2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#0f172a" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <rect x="0" y="710" width="1600" height="290" fill="#d1d5db"/>
+  <ellipse cx="820" cy="760" rx="560" ry="90" fill="#334155" opacity="0.18"/>
+  <g filter="url(#shadow)">
+    <path d="M340 620c16-118 88-208 226-270 110-50 337-52 480-28 108 18 195 76 262 172 52 12 100 51 126 112 15 36 11 77-10 107-33 48-124 63-235 55H480c-119 7-215-20-234-80-7-23-1-47 17-68 19-23 45-33 77-30z" fill="url(#car)" stroke="#94a3b8" stroke-width="10"/>
+    <path d="M540 378c78-56 258-70 426-49 71 9 132 43 177 101l-161 12-61-78H704l-89 84-155 4c18-30 44-55 80-74z" fill="#0f172a" opacity="0.84"/>
+    <path d="M294 613h250c50 0 75 28 75 78H268c-2-32 6-58 26-78z" fill="#e2e8f0"/>
+    <path d="M1070 612h311c23 26 33 55 29 86h-383c5-55 19-84 43-86z" fill="#e2e8f0"/>
+    <circle cx="520" cy="720" r="86" fill="#0f172a"/>
+    <circle cx="520" cy="720" r="52" fill="#cbd5e1"/>
+    <circle cx="520" cy="720" r="22" fill="#64748b"/>
+    <circle cx="1118" cy="720" r="86" fill="#0f172a"/>
+    <circle cx="1118" cy="720" r="52" fill="#cbd5e1"/>
+    <circle cx="1118" cy="720" r="22" fill="#64748b"/>
+    <rect x="742" y="557" width="180" height="58" rx="18" fill="#f7c948"/>
+    <text x="832" y="596" text-anchor="middle" font-family="Arial, sans-serif" font-size="36" font-weight="700" fill="#111827">CARS24</text>
+    <path d="M1210 500l120 8c33 3 58 23 75 61l-170-2c-32-3-47-28-25-67z" fill="#fde68a"/>
+    <path d="M365 515l132-6c42-2 57 34 32 68H336c4-33 14-54 29-62z" fill="#dbeafe"/>
+  </g>
+</svg>

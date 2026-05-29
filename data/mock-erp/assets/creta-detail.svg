@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="Hyundai Creta wheel and headlamp detail mock image">
+  <defs>
+    <radialGradient id="focus" cx="50%" cy="45%" r="65%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cbd5e1"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#focus)"/>
+  <path d="M90 590c72-151 198-255 379-313 224-72 560-46 1008 80v318H90z" fill="#f8fafc" stroke="#94a3b8" stroke-width="10"/>
+  <circle cx="566" cy="680" r="210" fill="#0f172a"/>
+  <circle cx="566" cy="680" r="136" fill="#e2e8f0"/>
+  <circle cx="566" cy="680" r="58" fill="#64748b"/>
+  <g stroke="#64748b" stroke-width="20" stroke-linecap="round">
+    <path d="M566 545v270"/>
+    <path d="M431 680h270"/>
+    <path d="M472 586l188 188"/>
+    <path d="M660 586L472 774"/>
+  </g>
+  <path d="M1080 360h300c48 0 87 39 87 87v82h-310c-81 0-127-35-139-105z" fill="#fde68a"/>
+  <path d="M1122 400h210" stroke="#f59e0b" stroke-width="24" stroke-linecap="round"/>
+  <text x="1080" y="758" font-family="Arial, sans-serif" font-size="62" font-weight="900" fill="#334155">Detail view</text>
+</svg>

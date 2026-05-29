@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="White Hyundai Creta rear mock image">
+  <defs>
+    <linearGradient id="stage" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ecfeff"/>
+      <stop offset="1" stop-color="#f8fafc"/>
+    </linearGradient>
+    <linearGradient id="rearbody" x1="0" x2="1">
+      <stop offset="0" stop-color="#e2e8f0"/>
+      <stop offset="0.55" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#stage)"/>
+  <rect y="720" width="1600" height="280" fill="#cbd5e1"/>
+  <ellipse cx="800" cy="762" rx="470" ry="80" fill="#0f172a" opacity="0.18"/>
+  <g>
+    <path d="M434 348c62-84 173-126 334-126h76c157 0 265 42 326 126 48 66 74 177 78 332 0 64-50 96-151 96H500c-101 0-151-32-151-96 5-155 33-266 85-332z" fill="url(#rearbody)" stroke="#94a3b8" stroke-width="10"/>
+    <path d="M540 360c60-52 151-78 274-78 118 0 202 26 252 78l44 156H488z" fill="#0f172a" opacity="0.86"/>
+    <rect x="620" y="584" width="360" height="70" rx="22" fill="#f7c948"/>
+    <text x="800" y="630" text-anchor="middle" font-family="Arial, sans-serif" font-size="42" font-weight="800" fill="#111827">DL MOCK</text>
+    <path d="M430 568h184c17 0 31 14 31 31v50H434z" fill="#ef4444"/>
+    <path d="M987 568h184l-4 81H956v-50c0-17 14-31 31-31z" fill="#ef4444"/>
+    <circle cx="520" cy="742" r="74" fill="#0f172a"/>
+    <circle cx="520" cy="742" r="43" fill="#cbd5e1"/>
+    <circle cx="1080" cy="742" r="74" fill="#0f172a"/>
+    <circle cx="1080" cy="742" r="43" fill="#cbd5e1"/>
+    <text x="800" y="532" text-anchor="middle" font-family="Arial, sans-serif" font-size="56" font-weight="900" fill="#334155">CRETA</text>
+  </g>
+</svg>

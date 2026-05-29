@@ -1,0 +1,89 @@
+{
+  "car": {
+    "id": "11403695190",
+    "source": "mock",
+    "make": "Hyundai",
+    "model": "Creta",
+    "variant": "SX Automatic",
+    "year": 2018,
+    "price": "Rs 8.72 lakh",
+    "city": "New Delhi",
+    "fuel": "Petrol",
+    "transmission": "Automatic",
+    "odometerKm": 46500,
+    "ownerCount": 1,
+    "color": "White",
+    "registrationYear": 2018,
+    "highlights": [
+      "Automatic compact SUV for easy city drives",
+      "Single owner record in mock ERP",
+      "Petrol engine with comfortable family cabin",
+      "Front, side, rear and interior image coverage"
+    ],
+    "features": [
+      "Touchscreen visible in interior image",
+      "Steering-mounted controls",
+      "Rear camera listed in ERP",
+      "ABS and airbags listed in ERP"
+    ],
+    "imperfections": [
+      "Minor bumper touch-up noted in inspection summary"
+    ],
+    "trustSignals": [
+      "Mock inspection completed",
+      "Images validated locally",
+      "Test-drive CTA ready"
+    ]
+  },
+  "images": [
+    {
+      "id": "mock-front",
+      "asset": "creta-front.svg",
+      "width": 1600,
+      "height": 1000,
+      "roleHint": "front three-quarter exterior",
+      "status": "validated"
+    },
+    {
+      "id": "mock-side",
+      "asset": "creta-side.svg",
+      "width": 1600,
+      "height": 1000,
+      "roleHint": "side profile exterior",
+      "status": "validated"
+    },
+    {
+      "id": "mock-interior",
+      "asset": "creta-interior.svg",
+      "width": 1600,
+      "height": 1000,
+      "roleHint": "dashboard and cabin interior",
+      "status": "validated"
+    },
+    {
+      "id": "mock-rear",
+      "asset": "creta-rear.svg",
+      "width": 1600,
+      "height": 1000,
+      "roleHint": "rear exterior",
+      "status": "validated"
+    },
+    {
+      "id": "mock-detail",
+      "asset": "creta-detail.svg",
+      "width": 1600,
+      "height": 1000,
+      "roleHint": "wheel and headlamp detail",
+      "status": "validated"
+    },
+    {
+      "id": "mock-reject-logo",
+      "asset": "cars24-logo-placeholder.svg",
+      "width": 800,
+      "height": 600,
+      "roleHint": "brand logo placeholder",
+      "status": "rejected",
+      "rejectionReason": "Logo placeholder, not a vehicle photo"
+    }
+  ]
+}

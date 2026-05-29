@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="White Hyundai Creta side profile mock image">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1">
+      <stop offset="0" stop-color="#fef3c7"/>
+      <stop offset="0.55" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#cffafe"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" x2="1">
+      <stop offset="0" stop-color="#e2e8f0"/>
+      <stop offset="0.48" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e0f2fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <rect y="700" width="1600" height="300" fill="#cbd5e1"/>
+  <ellipse cx="820" cy="750" rx="600" ry="80" fill="#0f172a" opacity="0.18"/>
+  <g>
+    <path d="M286 632c16-90 78-152 187-182l115-104h430c109 37 201 93 274 168 76 7 125 41 148 100 17 46 8 86-28 120-32 30-97 42-196 36H427c-104 4-178-12-222-49-31-26-38-57-20-92 22-43 56-64 101-64z" fill="url(#body)" stroke="#94a3b8" stroke-width="10"/>
+    <path d="M613 384l-88 82 248-6V382z" fill="#111827"/>
+    <path d="M805 382v78l311-6c-43-35-88-59-137-72z" fill="#111827"/>
+    <rect x="711" y="498" width="22" height="58" rx="11" fill="#64748b"/>
+    <rect x="1001" y="494" width="22" height="58" rx="11" fill="#64748b"/>
+    <circle cx="486" cy="716" r="92" fill="#0f172a"/>
+    <circle cx="486" cy="716" r="56" fill="#e2e8f0"/>
+    <circle cx="486" cy="716" r="24" fill="#64748b"/>
+    <circle cx="1182" cy="716" r="92" fill="#0f172a"/>
+    <circle cx="1182" cy="716" r="56" fill="#e2e8f0"/>
+    <circle cx="1182" cy="716" r="24" fill="#64748b"/>
+    <path d="M1240 534h147c18 17 30 36 37 57h-151c-36-3-47-20-33-57z" fill="#fde68a"/>
+    <path d="M280 544h112c26 0 38 18 31 45H256c6-22 14-37 24-45z" fill="#dbeafe"/>
+    <text x="824" y="624" text-anchor="middle" font-family="Arial, sans-serif" font-size="46" font-weight="800" fill="#334155">CRETA</text>
+  </g>
+</svg>

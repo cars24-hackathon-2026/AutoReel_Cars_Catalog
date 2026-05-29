@@ -1,0 +1,22 @@
+{
+  "name": "cars24-reel-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "build": "corepack pnpm -r --sort build",
+    "dev": "corepack pnpm -r --parallel dev",
+    "typecheck": "corepack pnpm build && corepack pnpm -r --sort typecheck",
+    "test": "vitest run",
+    "smoke": "bash scripts/smoke.sh",
+    "smoke:real-ai": "bash scripts/smoke-real-ai.sh",
+    "seed": "tsx scripts/seed-mock-data.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.24",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}

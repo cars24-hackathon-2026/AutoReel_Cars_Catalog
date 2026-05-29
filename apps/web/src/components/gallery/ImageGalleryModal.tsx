@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect } from "react";
+import type { NormalizedImage, ReelPlan } from "@cars24/shared";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+
+export function ImageGalleryModal({
+  images,
+  index,
+  onClose,
+  onIndex,
+  usedMap
+}: {
+  images: NormalizedImage[];
+  index: number | null;
+  onClose: () => void;
+  onIndex: (index: number) => void;
+  usedMap: Map<string, ReelPlan["scenes"][number]>;
+}) {
+  const image = index === null ? undefined : images[index];
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (index === null) return;
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowLeft") onIndex(Math.max(0, index - 1));
+      if (event.key === "ArrowRight") onIndex(Math.min(images.length - 1, index + 1));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, images.length, onClose, onIndex]);
+
+  return (
+    <Modal open={index !== null && Boolean(image)} title={`Image ${(index ?? 0) + 1} of ${images.length}`} onClose={onClose}>
+      {image ? (
+        <div className="space-y-4">
+          <div className="relative overflow-hidden rounded-card bg-slate-100">
+            <img src={image.url} alt={image.roleHint || "Vehicle image"} className="max-h-[70vh] w-full object-contain" />
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-black text-ink">{image.roleHint || "Vehicle image"}</p>
+              <p className="text-sm text-slate-600">
+                {usedMap.get(image.id) ? `Used in ${usedMap.get(image.id)?.type}` : "Validated candidate"}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => onIndex(Math.max(0, (index ?? 0) - 1))} icon={<ChevronLeft size={18} />}>
+                Prev
+              </Button>
+              <Button variant="secondary" onClick={() => onIndex(Math.min(images.length - 1, (index ?? 0) + 1))} icon={<ChevronRight size={18} />}>
+                Next
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
