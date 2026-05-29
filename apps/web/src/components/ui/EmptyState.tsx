@@ -5,7 +5,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
   return (
     <Card className="flex min-h-48 flex-col items-start justify-center gap-3 p-6">
       <h3 className="text-lg font-bold text-ink">{title}</h3>
-      <p className="max-w-md text-sm leading-6 text-slate-600">{body}</p>
+      <p className="max-w-md text-sm leading-6 text-steel">{body}</p>
       {action}
     </Card>
   );

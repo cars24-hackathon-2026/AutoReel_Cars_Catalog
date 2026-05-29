@@ -6,7 +6,7 @@ import { Select } from "@/components/ui/Select";
 export function LanguageSelector() {
   const { options, setOption } = useReelStore();
   return (
-    <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+    <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-steel">
       Language
       <Select value={options.language} onChange={(event) => setOption("language", event.target.value as typeof options.language)}>
         <option value="auto">Auto</option>

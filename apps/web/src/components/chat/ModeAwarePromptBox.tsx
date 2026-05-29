@@ -1,64 +1,32 @@
 "use client";
 
 import { ChangeEvent, useMemo, useState } from "react";
-import { CheckCircle2, UploadCloud } from "lucide-react";
+import { CheckCircle2, FileText, ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { resolveInput } from "@/lib/api";
+import { extractDocumentText } from "@/lib/documentExtract";
+import { extractVehicleDetails } from "@/lib/manualVehicleExtract";
 import { useReelStore } from "@/store/useReelStore";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
-
-type ManualForm = {
-  make: string;
-  model: string;
-  variant: string;
-  year: string;
-  price: string;
-  city: string;
-  fuel: string;
-  transmission: string;
-  odometerKm: string;
-  ownerCount: string;
-  color: string;
-  highlights: string;
-  imperfections: string;
-};
 
 type SafeMime = "image/jpeg" | "image/png" | "image/webp" | "image/svg+xml";
 
 export function ModeAwarePromptBox() {
-  const [form, setForm] = useState<ManualForm>({
-    make: "",
-    model: "",
-    variant: "",
-    year: "",
-    price: "",
-    city: "",
-    fuel: "",
-    transmission: "",
-    odometerKm: "",
-    ownerCount: "",
-    color: "",
-    highlights: "",
-    imperfections: ""
-  });
+  const [details, setDetails] = useState("");
+  const [docName, setDocName] = useState("");
+  const [docText, setDocText] = useState("");
+  const [docError, setDocError] = useState("");
   const [files, setFiles] = useState<Array<{ name: string; mimeType: SafeMime; dataUrl: string }>>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { startResolve, applyResolve, clearSelection, isResolving } = useReelStore();
+  const { startResolve, applyResolve, clearSelection, isResolving, setIntent } = useReelStore();
 
-  const canReview = files.length > 0 && (form.make || form.model);
-  const summary = useMemo(
-    () => [form.year, form.make, form.model, form.variant, form.price, form.city].filter(Boolean).join(" • "),
-    [form]
-  );
+  const extracted = useMemo(() => extractVehicleDetails(`${details}\n${docText}`), [details, docText]);
+  const canReview = files.length > 0 && (details.trim() || docText.trim());
+  const summary = [extracted.year, extracted.make, extracted.model, extracted.variant, extracted.price, extracted.city].filter(Boolean).join(" / ");
 
-  function update<K extends keyof ManualForm>(key: K, value: ManualForm[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+  async function handleImages(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []).slice(0, 50);
     const loaded = await Promise.all(
       selected.map(
@@ -78,27 +46,42 @@ export function ModeAwarePromptBox() {
     setFiles(loaded);
   }
 
+  async function handleDoc(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setDocError("");
+    setDocName(file.name);
+    try {
+      const text = await extractDocumentText(file);
+      setDocText(text.slice(0, 12000));
+    } catch (error) {
+      setDocText("");
+      setDocError(error instanceof Error ? error.message : "Could not extract this document.");
+    }
+  }
+
   async function confirmManual() {
     setConfirmOpen(false);
+    setIntent(details || docText.slice(0, 220));
     startResolve();
     try {
       const response = await resolveInput({
         type: "manual",
         metadata: {
-          make: form.make || undefined,
-          model: form.model || undefined,
-          variant: form.variant || undefined,
-          year: form.year ? Number(form.year) : undefined,
-          price: form.price || undefined,
-          city: form.city || undefined,
-          fuel: form.fuel || undefined,
-          transmission: form.transmission || undefined,
-          odometerKm: form.odometerKm ? Number(form.odometerKm) : undefined,
-          ownerCount: form.ownerCount ? Number(form.ownerCount) : undefined,
-          color: form.color || undefined,
-          highlights: splitLines(form.highlights),
-          features: splitLines(form.highlights),
-          imperfections: splitLines(form.imperfections)
+          make: extracted.make,
+          model: extracted.model,
+          variant: extracted.variant,
+          year: extracted.year,
+          price: extracted.price,
+          city: extracted.city,
+          fuel: extracted.fuel,
+          transmission: extracted.transmission,
+          odometerKm: extracted.odometerKm,
+          ownerCount: extracted.ownerCount,
+          color: extracted.color,
+          highlights: extracted.highlights,
+          features: extracted.highlights,
+          imperfections: extracted.imperfections
         },
         uploadedImages: files
       });
@@ -109,83 +92,83 @@ export function ModeAwarePromptBox() {
   }
 
   return (
-    <Card className="p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <Card id="manual" className="space-y-4 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-black text-ink">Manual upload</h2>
-          <p className="text-sm text-slate-600">Confirm the metadata before it becomes the selected car.</p>
+          <div className="flex items-center gap-2 text-signal">
+            <Sparkles size={18} />
+            <h2 className="text-lg font-black text-ink">Manual intake</h2>
+          </div>
+          <p className="mt-1 text-sm leading-5 text-steel">Describe the car in plain language. Optionally attach one small document and car photos.</p>
         </div>
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-card border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-petrol">
-          <UploadCloud size={18} />
-          Photos
-          <input className="sr-only" type="file" multiple accept="image/*" onChange={handleFiles} />
-        </label>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {([
-          ["make", "Make"],
-          ["model", "Model"],
-          ["variant", "Variant"],
-          ["year", "Year"],
-          ["price", "Price"],
-          ["city", "City"],
-          ["fuel", "Fuel"],
-          ["transmission", "Transmission"],
-          ["odometerKm", "Odometer km"],
-          ["ownerCount", "Owner count"],
-          ["color", "Color"]
-        ] as Array<[keyof ManualForm, string]>).map(([key, label]) => (
-          <label key={key} className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">
-            {label}
-            <Input value={form[key]} onChange={(event) => update(key, event.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-card border border-white/15 bg-white/5 px-3 py-2 text-sm font-bold text-ink transition hover:border-signal/50 hover:bg-white/10">
+            <ImagePlus size={17} />
+            Photos
+            <input className="sr-only" type="file" multiple accept="image/*" onChange={handleImages} />
           </label>
-        ))}
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-card border border-white/15 bg-white/5 px-3 py-2 text-sm font-bold text-ink transition hover:border-signal/50 hover:bg-white/10">
+            <FileText size={17} />
+            Spec doc
+            <input className="sr-only" type="file" accept=".txt,.csv,.pdf,.docx,.xlsx,.pptx,application/pdf,text/plain,text/csv" onChange={handleDoc} />
+          </label>
+        </div>
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">
-          Highlights / features
-          <Textarea rows={4} value={form.highlights} onChange={(event) => update("highlights", event.target.value)} />
-        </label>
-        <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">
-          Imperfections
-          <Textarea rows={4} value={form.imperfections} onChange={(event) => update("imperfections", event.target.value)} />
-        </label>
+
+      <Textarea
+        rows={5}
+        value={details}
+        onChange={(event) => setDetails(event.target.value)}
+        placeholder="Example: 2020 Hyundai Creta SX petrol automatic, 42,000 km, second owner, white, in Delhi, Rs 9.8 lakh. Highlights: sunroof, touchscreen, alloys. Issues: small bumper scratch."
+      />
+
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="rounded-card border border-white/10 bg-black/10 p-3">
+          <p className="font-mono text-xs font-bold uppercase tracking-wide text-steel">Extracted preview</p>
+          <p className="mt-2 text-sm font-bold text-ink">{summary || "Add details or attach a readable document."}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[extracted.fuel, extracted.transmission, extracted.odometerKm ? `${extracted.odometerKm.toLocaleString("en-IN")} km` : undefined, extracted.color]
+              .filter(Boolean)
+              .map((item) => (
+                <span key={String(item)} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs font-bold text-steel">
+                  {item}
+                </span>
+              ))}
+          </div>
+        </div>
+        <div className="rounded-card border border-white/10 bg-black/10 p-3">
+          <p className="font-mono text-xs font-bold uppercase tracking-wide text-steel">Attachments</p>
+          <p className="mt-2 text-sm font-semibold text-ink">{files.length} photo{files.length === 1 ? "" : "s"} selected</p>
+          <p className="mt-1 truncate text-sm text-steel">{docName || "No document attached"}</p>
+          {docError ? <p className="mt-2 text-sm font-semibold text-red-200">{docError}</p> : null}
+        </div>
       </div>
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm font-semibold text-slate-600">{files.length} image{files.length === 1 ? "" : "s"} loaded</p>
-        <Button disabled={!canReview || isResolving} onClick={() => setConfirmOpen(true)} icon={<CheckCircle2 size={18} />}>
-          Review and confirm
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-steel">One document, up to 5 MB. PDF, DOCX, XLSX, PPTX, CSV, or TXT.</p>
+        <Button disabled={!canReview || isResolving} onClick={() => setConfirmOpen(true)} icon={isResolving ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}>
+          Review extracted data
         </Button>
       </div>
+
       <Modal open={confirmOpen} title="Confirm manual data" onClose={() => setConfirmOpen(false)}>
         <div className="space-y-4">
           <p className="text-lg font-bold text-ink">{summary || "Manual vehicle"}</p>
-          <p className="text-sm text-slate-600">
-            {files.length} uploaded images will be used. Please confirm these details are accurate before generation.
-          </p>
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            {Object.entries(form)
-              .filter(([, value]) => value)
-              .slice(0, 12)
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+            {Object.entries(extracted)
+              .filter(([, value]) => (Array.isArray(value) ? value.length : value))
               .map(([key, value]) => (
-                <div key={key} className="rounded-card bg-slate-50 p-3">
-                  <span className="block text-xs font-bold uppercase text-slate-500">{key}</span>
-                  <span className="font-semibold text-ink">{value}</span>
+                <div key={key} className="rounded-card bg-white/5 p-3">
+                  <span className="block text-xs font-bold uppercase text-steel">{key}</span>
+                  <span className="font-semibold text-ink">{Array.isArray(value) ? value.join(", ") : String(value)}</span>
                 </div>
               ))}
           </div>
-          <Button onClick={confirmManual}>Confirm selected car</Button>
+          <Button onClick={confirmManual}>Use this car</Button>
         </div>
       </Modal>
     </Card>
   );
-}
-
-function splitLines(value: string) {
-  return value
-    .split(/\n|,/)
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
 
 function normalizeMime(value: string): SafeMime {

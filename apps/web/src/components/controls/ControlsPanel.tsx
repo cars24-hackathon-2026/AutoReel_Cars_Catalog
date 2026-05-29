@@ -11,7 +11,7 @@ export function ControlsPanel() {
   return (
     <Card id="settings" className="p-5">
       <div className="mb-4 flex items-center gap-2">
-        <SlidersHorizontal size={18} className="text-petrol" />
+        <SlidersHorizontal size={18} className="text-signal" />
         <h2 className="text-lg font-black text-ink">Reel settings</h2>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

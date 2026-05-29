@@ -1,39 +1,54 @@
 "use client";
 
-import { CarFront } from "lucide-react";
-import { useReelStore } from "@/store/useReelStore";
+import { CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { VehicleHeroCard } from "./VehicleHeroCard";
-import { SellingPointsCard } from "./SellingPointsCard";
-import { TrustSignalsCard } from "./TrustSignalsCard";
-import { VehicleSpecsGrid } from "./VehicleSpecsGrid";
+import { carTitle, formatKm } from "@/lib/formatters";
+import { useReelStore } from "@/store/useReelStore";
 
 export function VehiclePanel() {
   const { car, output, resolveError } = useReelStore();
   if (!car) {
     return (
       <EmptyState
-        title={resolveError ? "Car ID not found" : "No car selected"}
-        body={resolveError || "Resolve a mock ERP ID, confirm a manual upload, or paste a public Cars24 listing URL."}
+        title={resolveError ? "Input needs review" : "No car selected"}
+        body={resolveError || "Paste a Cars24 URL, or use Manual to describe a car and attach photos."}
       />
     );
   }
-  const topInsight =
+
+  const feature =
+    car.features[0] ||
     car.highlights[0] ||
     output?.videos[0]?.plan.sellingPoints[0]?.label ||
-    [car.fuel, car.transmission, car.city].filter(Boolean).join(" • ") ||
-    "AI hero shot will be selected from validated photos.";
+    "Ready";
+  const chips = [car.price, formatKm(car.odometerKm), car.fuel, car.transmission, feature].filter(Boolean);
+
   return (
-    <Card className="space-y-5 p-4">
-      <div className="flex items-center gap-2">
-        <CarFront size={18} className="text-petrol" />
-        <h2 className="text-lg font-black text-ink">Vehicle</h2>
+    <Card className="relative overflow-hidden p-5">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-signal/10 via-transparent to-transparent" />
+      <div className="relative flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-2xl font-black leading-tight text-ink sm:text-3xl">{carTitle(car)}</h2>
+            <p className="mt-1 text-base text-steel">{[car.variant, car.city].filter(Boolean).join(" / ") || "Vehicle details ready"}</p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/20 bg-black/20 px-3 py-1 font-mono text-xs font-bold text-signal">
+            <CheckCircle2 size={15} /> Ready
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {chips.slice(0, 5).map((chip, index) => (
+            <span
+              key={`${chip}-${index}`}
+              className="rounded-card border border-white/20 bg-black/20 px-3 py-1.5 font-mono text-xs font-bold text-ink last:border-signal/40 last:bg-signal/10 last:text-signal"
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
       </div>
-      <VehicleHeroCard car={car} topInsight={topInsight} />
-      <VehicleSpecsGrid car={car} />
-      <SellingPointsCard car={car} output={output?.videos[0]} />
-      <TrustSignalsCard car={car} />
     </Card>
   );
 }

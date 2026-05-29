@@ -1,12 +1,27 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useEffect } from "react";
 import { Header } from "./Header";
 import { MobileBottomBar } from "./MobileBottomBar";
+import { Sidebar } from "./Sidebar";
+import { useUiStore } from "@/store/useUiStore";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { theme } = useUiStore();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#FEF3C7_0,#F8FAFC_28%,#EFF6FF_62%,#F8FAFC_100%)] text-ink">
+    <div className="relative h-screen overflow-hidden bg-background text-ink">
+      <div className="pointer-events-none fixed inset-0 bg-[var(--page-bg)]" />
+      <Sidebar />
       <Header />
-      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-7">{children}</main>
+      <main className="relative z-10 h-screen overflow-hidden pb-20 pt-16 md:pb-0 md:pl-[72px]">
+        {children}
+      </main>
       <MobileBottomBar />
     </div>
   );

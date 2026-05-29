@@ -28,13 +28,13 @@ export function Modal({
           aria-modal="true"
         >
           <motion.div
-            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-card bg-white shadow-lift"
+            className="glass-card max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-card shadow-lift"
             initial={{ opacity: 0, scale: 0.96, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 12 }}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <h2 className="text-lg font800 font-bold text-ink">{title}</h2>
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <h2 className="text-lg font-bold text-ink">{title}</h2>
               <Button variant="ghost" aria-label="Close modal" onClick={onClose} icon={<X size={18} />} />
             </div>
             <div className="max-h-[76vh] overflow-auto p-5">{children}</div>

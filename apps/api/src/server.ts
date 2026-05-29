@@ -4,7 +4,7 @@ import { basename, join, resolve } from "node:path";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
 import { nanoid } from "nanoid";
-import { createReelPlan, compressPlanScript, generateElevenLabsVoiceover, prepareAiImageAssets } from "@cars24/ai";
+import { createReelPlan, compressPlanScript, extractManualVehicleWithOpenAi, generateElevenLabsVoiceover, prepareAiImageAssets } from "@cars24/ai";
 import { scrapeCars24Url } from "@cars24/scraper";
 import {
   GenerateReelRequestSchema,
@@ -17,12 +17,16 @@ import {
   type RenderResult
 } from "@cars24/shared";
 import { concatAudioSegments, createSilentAudio, probeAudioDuration, renderReel, retimePlanToSceneAudioDurations } from "@cars24/video";
+import { z } from "zod";
 import { loadConfig } from "./config.js";
 import { createJob, getJob, updateJob } from "./services/jobs.js";
 import { resolveManualInput } from "./services/manualInput.js";
 import { loadMockCar } from "./services/mockCatalog.js";
 
 const config = loadConfig();
+const ManualExtractRequestSchema = z.object({
+  text: z.string().min(1).max(30000)
+});
 const app = Fastify({
   logger: {
     redact: [
@@ -46,6 +50,27 @@ app.get("/health", async () => ({
   mode: config.localMockAi ? "mock" : "real-with-fallback",
   version: VERSION
 }));
+
+app.post("/api/extract-manual", async (request, reply) => {
+  const parsed = ManualExtractRequestSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: "Invalid manual extraction request.", details: parsed.error.flatten() });
+  }
+  if (!config.openAiApiKey) {
+    return { metadata: {}, source: "fallback" };
+  }
+  try {
+    const metadata = await extractManualVehicleWithOpenAi({
+      apiKey: config.openAiApiKey,
+      model: config.openAiCurationModel,
+      text: parsed.data.text
+    });
+    return { metadata, source: "openai" };
+  } catch (error) {
+    app.log.warn({ error }, "OpenAI manual extraction failed; client can use local fallback.");
+    return { metadata: {}, source: "fallback" };
+  }
+});
 
 app.get("/api/mock-cars/:carId", async (request, reply) => {
   const { carId } = request.params as { carId: string };

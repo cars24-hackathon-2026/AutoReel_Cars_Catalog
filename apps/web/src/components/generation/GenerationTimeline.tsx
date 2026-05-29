@@ -18,11 +18,11 @@ export function GenerationTimeline() {
             layout
             className={cn(
               "flex items-center gap-2 rounded-card border p-3 text-sm font-bold",
-              step.state === "done" && "border-emerald-200 bg-emerald-50 text-emerald-800",
-              step.state === "running" && "border-cyan-200 bg-cyan-50 text-cyan-800",
-              step.state === "warning" && "border-amber-200 bg-amber-50 text-amber-800",
-              step.state === "failed" && "border-red-200 bg-red-50 text-red-800",
-              step.state === "idle" && "border-slate-200 bg-white text-slate-500"
+              step.state === "done" && "border-emerald-300/25 bg-emerald-400/10 text-emerald-200",
+              step.state === "running" && "border-signal/35 bg-signal/10 text-signal",
+              step.state === "warning" && "border-amber-300/25 bg-amber-400/10 text-amber-200",
+              step.state === "failed" && "border-red-300/25 bg-red-400/10 text-red-200",
+              step.state === "idle" && "border-white/10 bg-white/5 text-steel"
             )}
           >
             <Icon size={18} className={step.state === "running" ? "animate-spin" : ""} />

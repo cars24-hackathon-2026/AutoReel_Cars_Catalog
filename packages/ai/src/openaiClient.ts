@@ -16,6 +16,61 @@ export function hasUsableOpenAiKey(apiKey?: string) {
   return Boolean(apiKey && apiKey !== "replace_me");
 }
 
+export type ManualVehicleExtraction = {
+  make?: string;
+  model?: string;
+  variant?: string;
+  year?: number;
+  price?: string;
+  city?: string;
+  fuel?: string;
+  transmission?: string;
+  odometerKm?: number;
+  ownerCount?: number;
+  color?: string;
+  highlights?: string[];
+  features?: string[];
+  imperfections?: string[];
+};
+
+export async function extractManualVehicleWithOpenAi(input: {
+  apiKey?: string;
+  model?: string;
+  text: string;
+}): Promise<ManualVehicleExtraction> {
+  if (!hasUsableOpenAiKey(input.apiKey)) {
+    throw new Error("OpenAI API key is missing.");
+  }
+  const client = new OpenAI({ apiKey: input.apiKey });
+  const response = await client.responses.create({
+    model: input.model || "gpt-4o-2024-08-06",
+    input: [
+      {
+        role: "system",
+        content: [
+          {
+            type: "input_text",
+            text:
+              "Extract used-car listing details from messy user text or document text. Return strict JSON only. Include only fields supported by this schema: make, model, variant, year, price, city, fuel, transmission, odometerKm, ownerCount, color, highlights, features, imperfections. Do not invent values. Use concise strings and numeric years/kilometers."
+          }
+        ]
+      },
+      {
+        role: "user",
+        content: [{ type: "input_text", text: input.text.slice(0, 30000) }]
+      }
+    ],
+    text: {
+      format: {
+        type: "json_object"
+      }
+    }
+  } as never);
+  const text = extractResponseText(response);
+  if (!text) throw new Error("OpenAI returned an empty extraction response.");
+  return sanitizeManualExtraction(JSON.parse(text));
+}
+
 export async function createOpenAiReelPlan(input: {
   config: OpenAiConfig;
   requestId: string;
@@ -93,6 +148,45 @@ export async function createOpenAiReelPlan(input: {
     car: input.car,
     options: input.options
   });
+}
+
+function sanitizeManualExtraction(value: unknown): ManualVehicleExtraction {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  return {
+    make: stringValue(raw.make),
+    model: stringValue(raw.model),
+    variant: stringValue(raw.variant),
+    year: numberValue(raw.year),
+    price: stringValue(raw.price),
+    city: stringValue(raw.city),
+    fuel: stringValue(raw.fuel),
+    transmission: stringValue(raw.transmission),
+    odometerKm: numberValue(raw.odometerKm),
+    ownerCount: numberValue(raw.ownerCount),
+    color: stringValue(raw.color),
+    highlights: stringList(raw.highlights),
+    features: stringList(raw.features),
+    imperfections: stringList(raw.imperfections)
+  };
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function numberValue(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.round(value);
+  if (typeof value === "string") {
+    const number = Number(value.replace(/[^\d.]/g, ""));
+    if (Number.isFinite(number) && number > 0) return Math.round(number);
+  }
+  return undefined;
+}
+
+function stringList(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const list = value.map(stringValue).filter((item): item is string => Boolean(item)).slice(0, 8);
+  return list.length ? list : undefined;
 }
 
 export function extractResponseText(response: unknown): string | undefined {

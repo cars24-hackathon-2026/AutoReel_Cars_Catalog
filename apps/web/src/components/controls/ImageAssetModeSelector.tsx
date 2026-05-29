@@ -6,7 +6,7 @@ import { Select } from "@/components/ui/Select";
 export function ImageAssetModeSelector() {
   const { options, setOption } = useReelStore();
   return (
-    <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+    <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-steel">
       Image assets
       <Select value={options.imageAssetMode} onChange={(event) => setOption("imageAssetMode", event.target.value as typeof options.imageAssetMode)}>
         <option value="mixed_original_plus_ai_enhanced">Mixed original + AI</option>

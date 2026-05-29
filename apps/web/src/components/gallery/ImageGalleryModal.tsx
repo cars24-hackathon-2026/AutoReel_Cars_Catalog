@@ -35,13 +35,13 @@ export function ImageGalleryModal({
     <Modal open={index !== null && Boolean(image)} title={`Image ${(index ?? 0) + 1} of ${images.length}`} onClose={onClose}>
       {image ? (
         <div className="space-y-4">
-          <div className="relative overflow-hidden rounded-card bg-slate-100">
+          <div className="relative overflow-hidden rounded-card border border-white/10 bg-black/30">
             <img src={image.url} alt={image.roleHint || "Vehicle image"} className="max-h-[70vh] w-full object-contain" />
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-black text-ink">{image.roleHint || "Vehicle image"}</p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-steel">
                 {usedMap.get(image.id) ? `Used in ${usedMap.get(image.id)?.type}` : "Validated candidate"}
               </p>
             </div>

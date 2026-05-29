@@ -5,7 +5,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   return (
     <select
       className={cn(
-        "w-full rounded-card border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink outline-none transition focus:border-petrol focus:ring-4 focus:ring-cyan-100",
+        "glass-input w-full rounded-card px-3 py-2.5 text-sm font-semibold text-ink outline-none transition",
         className
       )}
       {...props}

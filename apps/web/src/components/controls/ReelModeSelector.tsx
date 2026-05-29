@@ -6,7 +6,7 @@ import { Select } from "@/components/ui/Select";
 export function ReelModeSelector() {
   const { options, setOption } = useReelStore();
   return (
-    <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+    <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-steel">
       Style
       <Select value={options.reelMode} onChange={(event) => setOption("reelMode", event.target.value as typeof options.reelMode)}>
         <option value="product_reel">Product reel</option>
